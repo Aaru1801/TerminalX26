@@ -1,0 +1,7 @@
+# Safety net for every folder in this public repo. Each project also has its own .gitignore.
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store

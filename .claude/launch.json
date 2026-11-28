@@ -2,60 +2,47 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "web-randeep",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "web-randeep",
-        "run",
-        "dev"
-      ],
-      "port": 5174
-    },
-    {
-      "name": "web-randeep-hero",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "web-randeep",
-        "run",
-        "dev",
-        "--",
-        "--port",
-        "5180",
-        "--strictPort",
-        "--bypass-lock"
-      ],
-      "port": 5180
-    },
-    {
       "name": "conduit-mc",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "server",
-        "run",
-        "dev:sim"
-      ],
+      "runtimeArgs": ["--prefix", "conduit", "start"],
       "port": 8080
+    },
+    {
+      "name": "conduit-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "conduit/web", "run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "web-randeep",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "web-randeep", "run", "dev"],
+      "port": 5174
     },
     {
       "name": "web-randeep-live",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "web-randeep",
-        "run",
-        "dev",
-        "--",
-        "--port",
-        "5181",
-        "--strictPort"
-      ],
-      "env": {
-        "VITE_API_URL": "http://localhost:8080"
-      },
+      "runtimeArgs": ["--prefix", "web-randeep", "run", "dev", "--", "--port", "5181", "--strictPort"],
+      "env": { "VITE_API_URL": "/" },
       "port": 5181
+    },
+    {
+      "name": "web-randeep-hero",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "web-randeep", "run", "dev", "--", "--port", "5180", "--strictPort", "--bypass-lock"],
+      "port": 5180
+    },
+    {
+      "name": "young-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "YOUNG-UI", "run", "dev"],
+      "port": 5175
+    },
+    {
+      "name": "young-ui-live",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "YOUNG-UI", "run", "dev:live", "--", "--port", "5176", "--strictPort"],
+      "port": 5176
     }
   ]
 }
