@@ -3,6 +3,7 @@ import { useConduit } from './conduit/useConduit';
 import { say } from './conduit/voice';
 import type { NodeId, Task } from './conduit/types';
 import { Assistant } from './components/Assistant';
+import { KeyGate } from './components/KeyGate';
 import { Overview } from './components/Overview';
 import { linkWords, Logo, Sidebar } from './components/Sidebar';
 import { TasksPage } from './components/TasksPage';
@@ -45,7 +46,7 @@ export default function App() {
     } catch {
       /* private mode */
     }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171717' : '#f4f4f5');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1a1814' : '#efe9dd');
   }, [theme]);
 
   // Talk is its own page only on phones; on wider screens the assistant is always beside you.
@@ -81,13 +82,13 @@ export default function App() {
   return (
     <div className={`app page-${shown}`}>
       <header className="topbar">
-        <div className="brand">
+        <a className="brand" href="#/" aria-label="Conduit home">
           <Logo />
           <span>Conduit</span>
-        </div>
+        </a>
         <Segmented<Page> label="Pages" value={shown} onChange={setPage} options={nav} className="nav" />
         <div className="top-right">
-          <Pill tone={link.tone === 'good' ? 'good' : link.tone === 'bad' ? 'bad' : 'neutral'}>
+          <Pill tone={link.tone}>
             <span className={`dot tone-${link.tone}`} aria-hidden="true" />
             {link.text}
           </Pill>
@@ -130,6 +131,12 @@ export default function App() {
               openId={openId}
               setOpenId={toggleTask}
               onCancel={c.cancel}
+              onReset={async () => {
+                await c.reset();
+                setOpenId(null);
+                setSeen(new Set());
+              }}
+              canReset={c.mode === 'live' || c.mode === 'practice'}
             />
           )}
         </main>
@@ -141,9 +148,11 @@ export default function App() {
           onSend={c.submit}
           speak={speak}
           setSpeak={setSpeak}
-          disabled={c.mode === 'connecting'}
+          disabled={c.mode === 'connecting' || c.mode === 'locked'}
         />
       </div>
+
+      {c.mode === 'locked' && <KeyGate problem={c.keyProblem} onKey={c.unlock} onPractice={c.practiceInstead} />}
     </div>
   );
 }

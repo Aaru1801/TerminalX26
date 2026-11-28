@@ -6,7 +6,7 @@
 ## 1. What we're building
 
 **Conduit** is a voice-controlled control room for a small fleet of computers.
-You **say** a task. The **master computer (MC)** works out how big it is and hands it over **Tailscale** to the right **subordinate computer (sub)**. Big jobs go to strong machines and small jobs go to weak ones. You watch it run live, and Conduit speaks the result back to you.
+You **say** a task. The **master computer (MC)** works out how big it is and hands it over **Cloudflare** (a Cloudflare Tunnel) to the right **subordinate computer (sub)**. Big jobs go to strong machines and small jobs go to weak ones. You watch it run live, and Conduit speaks the result back to you.
 
 **Who it's for:** founders and small teams who want their machines working while they're away from the desk. The best use case is the **phone**: walking to the park, you say *"Have Young refactor the auth module and run the tests"* or *"Small task: summarize yesterday's commits"*. Conduit routes it and reads the result back to you.
 
@@ -47,17 +47,25 @@ You **say** a task. The **master computer (MC)** works out how big it is and han
 
 ```
  Phone / Browser (frontend, voice in + spoken replies)
-        │  HTTPS / WebSocket  (over Tailscale, or Tailscale Funnel / Hetzner for public demo)
+        │  HTTPS / WSS  (the MC's Cloudflare Tunnel URL, same link for the team, phones and judges)
         ▼
    MC backend (Aarav B's machine)  ── classify (LLM + keyword fallback) ── route ── queue
-        │  WebSocket over Tailscale (workers dial IN to the MC)
+        │  WSS through the same Cloudflare Tunnel (workers dial IN to the MC)
    ┌────┼──────────┬──────────┐
  Sub#1 Young   Sub#2 Arnav  Sub#3 Randeep  Sub#4 Aarav D   ← each runs `conduit-worker`
 ```
 
-- Everyone installs **Tailscale** and joins the same tailnet. The MC is reachable at its MagicDNS name, e.g. `http://aarav-b:8080` (swap in the real name; check `tailscale status`).
-- **Workers dial in to the MC** over WebSocket, so only the MC's address needs to be known. No port forwarding.
-- **Phone access:** install the Tailscale app on the phone and join the tailnet. For judges and a public link, use `tailscale funnel 8080` on the MC, or put a relay on a **Hetzner** box.
+- Only the **MC** (Aarav B) installs **`cloudflared`** and runs a **Cloudflare Tunnel** to its local server on port 8080. Nobody else installs anything for networking.
+  - **Quick start:** `cloudflared tunnel --url http://localhost:8080` prints a public `https://<random-words>.trycloudflare.com` URL. No account needed, but the URL changes every time it restarts, so post the new one in the team chat.
+  - **Stable URL (do this once it works):** a named tunnel on a domain in the team's Cloudflare account, e.g. `cloudflared tunnel create conduit`, then `cloudflared tunnel route dns conduit conduit.<our-domain>` and `cloudflared tunnel run --url http://localhost:8080 conduit`. The URL then stays the same all hackathon.
+- **Workers dial in to the MC** over `wss://<mc-url>/worker`, so only the MC's tunnel URL needs to be known. No port forwarding, no VPN, works from any network.
+- **Phone access:** just open the tunnel URL in the phone's browser. No app needed, and the same link works for judges.
+- The MC server listens on `127.0.0.1:8080` only; `cloudflared` on the same machine is the one way in.
+- **The URL is public**, so guard it:
+  - Workers send `CONDUIT_TOKEN` in their hello.
+  - Dashboards, phones and voiceOS send the MC's `CONDUIT_API_KEY` (see §6). Until it is set, the MC only answers on its own machine.
+  - Both secrets go out by private DM only. Never post the URL anywhere public. If there's time, put **Cloudflare Access** in front too.
+- Optional: set `CONDUIT_WEB_DIR` on the MC to serve the chosen frontend's build, so one Cloudflare URL gives both the site and the API.
 
 ## 5. Voice (voiceOS)
 
@@ -67,7 +75,9 @@ You **say** a task. The **master computer (MC)** works out how big it is and han
 
 ## 6. API contract (backend ↔ all frontends) — DO NOT drift from this
 
-Base URL: `http://<mc-tailscale-name>:8080`. Frontends read it from `VITE_API_URL`. All JSON.
+Base URL: the MC's Cloudflare Tunnel URL, e.g. `https://conduit.<our-domain>` (or the current `trycloudflare.com` one). Locally on the MC it is `http://localhost:8080`. Frontends read it from `VITE_API_URL`. All JSON.
+
+**Key:** through Cloudflare, every REST request carries `X-Conduit-Key: <CONDUIT_API_KEY>`, and the first message on `/ws` is `{ "type": "auth", "key": "<CONDUIT_API_KEY>" }`. A missing or wrong key gets 401 (REST) or close code 4001 (WebSocket). Frontends ask for the key once and keep it in the browser; never build it into the site. Requests from the MC's own machine need no key.
 
 ### Types
 ```ts
@@ -109,20 +119,22 @@ interface Task {
 ### REST
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/api/health` | – | `{ ok: true }` |
+| GET | `/api/health` | – (no key needed) | `{ ok: true, keyRequired }`: `keyRequired` is true when this caller must send the key |
 | GET | `/api/nodes` | – | `Node[]` |
 | GET | `/api/tasks` | – | `Task[]` (newest first) |
 | GET | `/api/tasks/:id` | – | `Task` |
 | POST | `/api/tasks` | `{ text, source, kind?, size?, nodeId? }` | `Task` (already classified and routed) |
 | POST | `/api/tasks/:id/cancel` | – | `Task` |
+| POST | `/api/reset` | – | `{ ok: true, nodes: Node[] }`. Reset demo: stops running tasks, clears every task, frees every machine |
 
-### Live events: WebSocket `ws://<mc>:8080/ws`
+### Live events: WebSocket `wss://<mc-url>/ws`
 Every message is `{ type, data }`:
 - `node.updated` → `Node`
 - `task.created` / `task.updated` / `task.done` / `task.failed` → `Task`
 - `task.log` → `{ taskId, line }`
+- `fleet.reset` → `{ nodes: Node[] }`: the demo was reset. Drop every task you hold and use these nodes.
 
-### Worker protocol: WebSocket `ws://<mc>:8080/worker` (backend only)
+### Worker protocol: WebSocket `wss://<mc-url>/worker` (backend only)
 - Worker → MC on connect: `{ type: "hello", nodeId, token, specs: { cpuCores, ramTotalGb } }`
 - Worker → MC every 3s: `{ type: "heartbeat", cpu, ramUsedGb }`
 - MC → Worker: `{ type: "run", task }`, `{ type: "cancel", taskId }`
@@ -158,16 +170,16 @@ Pick a different angle each, so the iterations actually differ. Suggestions, not
 ## 8. Mobile app (after the website works)
 - Step 1: make the chosen frontend an installable **PWA** (manifest, icons, `display: standalone`, mic permission prompt).
 - Step 2: if time allows, wrap it with **Capacitor** for iOS/Android, reusing the same React code. Don't start a separate native codebase.
-- The phone reaches the MC through Tailscale (phone on the tailnet) or the public Funnel/Hetzner URL.
+- The phone reaches the MC through its Cloudflare Tunnel URL. Nothing to install on the phone.
 
 ## 9. Timeline (4h)
 | Time | Milestone |
 |---|---|
-| 0:00–0:20 | Everyone on Tailscale. Repo cloned. Read this file. Arnav pushes the mock API. |
+| 0:00–0:20 | Aarav B starts the Cloudflare Tunnel and posts the URL. Repo cloned. Read this file. Arnav pushes the mock API. |
 | 0:20–1:30 | Arnav: real routing + worker. Frontends: core screens on mock data. |
 | 1:30–2:30 | Workers running on all 4 subs. Frontends switch to the live API. First end-to-end voice → sub → spoken result. |
 | **2:30** | **Pick the frontend.** Merge the best parts. |
-| 2:30–3:15 | PWA / mobile. Polish. Public URL (Funnel or Hetzner). |
+| 2:30–3:15 | PWA / mobile. Polish. Stable Cloudflare Tunnel URL on our domain. |
 | 3:15–3:45 | Demo rehearsal from a phone. Architecture diagram (Whimsical). |
 | 3:45–4:00 | Buffer. Submit. |
 
@@ -180,7 +192,7 @@ Pick a different angle each, so the iterations actually differ. Suggestions, not
 6. Pitch line: *"Your computers keep working while you walk."*
 
 ## 11. Sponsors
-Lovable (frontend builds), Hetzner (public hosting / relay), Whimsical (architecture diagram for the pitch). Units, Nimble, CANtutor and Advance Labs: check what each one offers on the hackathon page and use it where it fits naturally. Don't force it.
+Lovable (frontend builds), Hetzner (optional: an always-on box for the MC if a laptop can't stay up), Whimsical (architecture diagram for the pitch). Units, Nimble, CANtutor and Advance Labs: check what each one offers on the hackathon page and use it where it fits naturally. Don't force it.
 
 ## 12. Ground rules
 - The API contract in §6 is law. Change it here first.

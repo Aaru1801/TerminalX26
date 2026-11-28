@@ -35,13 +35,13 @@ export function Sphere({ listening, flash }: { listening: boolean; flash: number
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let raf = 0;
     let size = 0;
-    let ink = '#18181b';
-    let accent = '#f0743e';
+    let ink = '#1f1c17';
+    let accent = '#6f9a10';
     let swell = 0;
 
     const readColors = () => {
       ink = cssVar(c, '--ink') || ink;
-      accent = cssVar(c, '--accent') || accent;
+      accent = cssVar(c, '--accent-line') || cssVar(c, '--accent') || accent;
     };
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);

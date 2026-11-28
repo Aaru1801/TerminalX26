@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import type { Node, NodeId, Task } from '../conduit/types';
 import { TaskRowCells } from './Overview';
+import { ResetDemo } from './ResetDemo';
 import { useNow } from './format';
 import { Button, Segmented } from './ui';
 
@@ -36,7 +37,7 @@ function Detail({ task, onCancel }: { task: Task; onCancel: (id: string) => void
   );
 }
 
-export function TasksPage({ nodes, tasks, machine, setMachine, openId, setOpenId, onCancel }: {
+export function TasksPage({ nodes, tasks, machine, setMachine, openId, setOpenId, onCancel, onReset, canReset }: {
   nodes: Node[];
   tasks: Task[];
   machine: NodeId | null;
@@ -44,6 +45,8 @@ export function TasksPage({ nodes, tasks, machine, setMachine, openId, setOpenId
   openId: string | null;
   setOpenId: (id: string | null) => void;
   onCancel: (id: string) => void;
+  onReset: () => Promise<void>;
+  canReset: boolean;
 }) {
   const now = useNow(1000);
   const [filter, setFilter] = useState<Filter>('all');
@@ -74,6 +77,7 @@ export function TasksPage({ nodes, tasks, machine, setMachine, openId, setOpenId
             {machineName} <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
+        <ResetDemo onReset={onReset} disabled={!canReset} />
       </div>
 
       <div className="table card">

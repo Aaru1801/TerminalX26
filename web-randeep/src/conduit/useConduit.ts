@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { LiveBackend } from './live';
+import { KeyError, LiveBackend, saveKey, savedKey } from './live';
 import { PracticeBackend } from './practice';
 import type { Backend, ConduitEvent, NewTask, Node, NodeId, Task } from './types';
 
@@ -22,6 +22,8 @@ function reducer(s: State, a: Action): State {
   if (a.type === 'reset') return { nodes: [...a.nodes].sort((x, y) => x.rank - y.rank), tasks: a.tasks };
   const e = a.e;
   switch (e.type) {
+    case 'fleet.reset':
+      return { nodes: [...e.data.nodes].sort((x, y) => x.rank - y.rank), tasks: [] };
     case 'node.updated':
       return { ...s, nodes: s.nodes.map((n) => (n.id === e.data.id ? e.data : n)) };
     case 'task.log':
@@ -34,7 +36,7 @@ function reducer(s: State, a: Action): State {
   }
 }
 
-export type Mode = 'connecting' | 'live' | 'practice';
+export type Mode = 'connecting' | 'live' | 'practice' | 'locked';
 
 export interface Dispatch {
   key: number;
@@ -48,13 +50,19 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
   const [practiceWhy, setPracticeWhy] = useState('');
   const [linkUp, setLinkUp] = useState(true);
   const [dispatch, setDispatch] = useState<Dispatch | null>(null);
+  const [keyProblem, setKeyProblem] = useState('');
+  // Bumped to reconnect: after a key is entered, or to switch to practice data.
+  const [attempt, setAttempt] = useState<{ n: number; practice?: boolean }>({ n: 0 });
   const backend = useRef<Backend | null>(null);
   const statusSeen = useRef(new Map<string, Task['status']>());
   const onDone = useRef(opts.onDone);
   onDone.current = opts.onDone;
 
   const handle = useCallback((e: ConduitEvent) => {
-    if (e.type !== 'node.updated' && e.type !== 'task.log') {
+    if (e.type === 'fleet.reset') {
+      statusSeen.current.clear();
+      setDispatch(null);
+    } else if (e.type !== 'node.updated' && e.type !== 'task.log') {
       const t = e.data;
       const before = statusSeen.current.get(t.id);
       statusSeen.current.set(t.id, t.status);
@@ -83,17 +91,26 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
 
     (async () => {
       if (!url) return usePractice('No backend address is set, so this is practice data.');
-      const live = new LiveBackend(url, (up) => alive && setLinkUp(up));
+      if (attempt.practice) return usePractice('You chose practice data instead of entering the key.');
+      setMode('connecting');
+      const live = new LiveBackend(url, savedKey(), (up) => alive && setLinkUp(up));
       try {
         const snap = await live.start(handle);
         if (!alive) return live.stop();
         backend.current = live;
         snap.tasks.forEach((t) => statusSeen.current.set(t.id, t.status));
         send({ type: 'reset', ...snap });
+        setKeyProblem('');
         setMode('live');
-      } catch {
+      } catch (err) {
         live.stop();
-        if (alive) usePractice(`Couldn't reach ${url}, so this is practice data.`);
+        if (!alive) return;
+        if (err instanceof KeyError) {
+          setKeyProblem(savedKey() ? err.message : '');
+          setMode('locked');
+          return;
+        }
+        usePractice(`Couldn't reach ${url}, so this is practice data.`);
       }
     })();
 
@@ -101,7 +118,7 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
       alive = false;
       backend.current?.stop();
     };
-  }, [handle]);
+  }, [handle, attempt]);
 
   const submit = useCallback(async (input: NewTask) => {
     if (!backend.current) throw new Error('Still connecting');
@@ -117,5 +134,17 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
     handle({ type: 'task.updated', data: t });
   }, [handle]);
 
-  return { ...state, mode, practiceWhy, linkUp, dispatch, submit, cancel };
+  const reset = useCallback(async () => {
+    if (!backend.current) throw new Error('Still connecting');
+    const nodes = await backend.current.reset();
+    handle({ type: 'fleet.reset', data: { nodes } }); // in case the socket event is slow
+  }, [handle]);
+
+  const unlock = useCallback((key: string) => {
+    saveKey(key.trim());
+    setAttempt((a) => ({ n: a.n + 1 }));
+  }, []);
+  const practiceInstead = useCallback(() => setAttempt((a) => ({ n: a.n + 1, practice: true })), []);
+
+  return { ...state, mode, practiceWhy, linkUp, dispatch, keyProblem, submit, cancel, reset, unlock, practiceInstead };
 }

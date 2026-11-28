@@ -47,13 +47,16 @@ export interface NewTask {
 export type ConduitEvent =
   | { type: 'node.updated'; data: Node }
   | { type: 'task.created' | 'task.updated' | 'task.done' | 'task.failed'; data: Task }
-  | { type: 'task.log'; data: { taskId: string; line: string } };
+  | { type: 'task.log'; data: { taskId: string; line: string } }
+  | { type: 'fleet.reset'; data: { nodes: Node[] } };
 
 /** What every backend (practice or live) gives the UI. */
 export interface Backend {
   start(onEvent: (e: ConduitEvent) => void): Promise<{ nodes: Node[]; tasks: Task[] }>;
   submit(input: NewTask): Promise<Task>;
   cancel(taskId: string): Promise<Task>;
+  /** Reset demo: stop everything, clear every task, free every machine. */
+  reset(): Promise<Node[]>;
   stop(): void;
 }
 

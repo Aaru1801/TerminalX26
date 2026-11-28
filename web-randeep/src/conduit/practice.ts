@@ -164,6 +164,23 @@ export class PracticeBackend implements Backend {
     return snap(task);
   }
 
+  async reset(): Promise<Node[]> {
+    this.timers.forEach((t) => window.clearTimeout(t));
+    this.timers.clear();
+    this.tasks.clear();
+    this.named?.clear();
+    this.stRobin = 0;
+    for (const n of this.nodes.values()) {
+      if (n.status === 'offline') continue;
+      n.currentTaskId = null;
+      n.status = 'online';
+      n.cpu = jitter(n.role === 'mc' ? 12 : 6, 8);
+    }
+    const nodes = [...this.nodes.values()].map((n) => ({ ...n }));
+    this.emit({ type: 'fleet.reset', data: { nodes } });
+    return nodes;
+  }
+
   // ---------------------------------------------------------------- routing
 
   private named?: Map<string, NodeId>;

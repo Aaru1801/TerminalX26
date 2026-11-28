@@ -4,18 +4,20 @@ import type { Mode } from '../conduit/useConduit';
 import { nodeState } from './format';
 import { StatusDot } from './ui';
 
-export function Logo() {
+/** The Conduit mark: an inked swirl on a lime coin, the path a spoken task travels. */
+export function Swirl({ className = 'logo' }: { className?: string }) {
   return (
-    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="var(--ink)" />
-      <circle cx="16" cy="16" r="8" fill="none" stroke="var(--accent)" strokeWidth="2.5" />
-      <circle cx="16" cy="16" r="2.6" fill="var(--bg)" />
+    <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="14" fill="#c6f24e" stroke="#1f1c17" strokeWidth="2" />
+      <path d="M8 19c3-7 9-9 11-5s-4 6-5 2 5-8 10-5" fill="none" stroke="#1f1c17" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
 
+export const Logo = () => <Swirl />;
+
 export function linkWords(mode: Mode, linkUp: boolean) {
-  if (mode === 'live') return linkUp ? { tone: 'good' as const, text: 'Live on your tailnet' } : { tone: 'bad' as const, text: 'Reconnecting to the MC' };
+  if (mode === 'live') return linkUp ? { tone: 'good' as const, text: 'Live through Cloudflare' } : { tone: 'bad' as const, text: 'Reconnecting to the MC' };
   if (mode === 'practice') return { tone: 'neutral' as const, text: 'Practice data' };
   return { tone: 'neutral' as const, text: 'Connecting' };
 }
