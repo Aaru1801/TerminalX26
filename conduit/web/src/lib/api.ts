@@ -40,6 +40,8 @@ export interface Backend {
   upload(file: File): Promise<FileRef>;
   download(file: FileRef): Promise<void>;
   sendFile(fileId: string, nodeId: NodeId): Promise<FileDelivery>;
+  /** POST /api/demo/reset. 409 while tasks run unless force. */
+  reset(force: boolean): Promise<void>;
 }
 
 interface Init {
@@ -69,6 +71,10 @@ async function request(key: string, path: string, init: Init = {}): Promise<Resp
       }
     } catch {
       /* not JSON */
+    }
+    if (res.status === 429) {
+      const after = Number(res.headers.get("retry-after"));
+      message += Number.isFinite(after) && after > 0 ? ` Try again in ${Math.ceil(after)} s.` : " Try again shortly.";
     }
     throw new ApiError(res.status, message);
   }
@@ -298,5 +304,9 @@ export class RealBackend implements Backend {
 
   sendFile(fileId: string, nodeId: NodeId): Promise<FileDelivery> {
     return postJson<FileDelivery>(this.key, `/api/files/${encodeURIComponent(fileId)}/send`, { nodeId });
+  }
+
+  async reset(force: boolean): Promise<void> {
+    await postJson<unknown>(this.key, "/api/demo/reset", force ? { force: true } : {});
   }
 }

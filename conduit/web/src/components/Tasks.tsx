@@ -100,7 +100,22 @@ function TaskCard({
         )}
       </div>
 
-      {task.reason && <p className="mt-2 text-sm text-mute">{task.reason}</p>}
+      {task.status === "queued" ? (
+        <p className="mt-2 text-sm text-fg" role="status">
+          <span className="font-medium text-signal">Waiting for {nodeName(task.nodeId)}</span>
+          {task.reason && <span className="text-mute"> · {task.reason}</span>}
+        </p>
+      ) : running ? (
+        <p className="mt-2 flex items-start gap-2 text-sm text-fg">
+          <span className="live-dot mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-signal" aria-hidden="true" />
+          <span>
+            <span className="font-medium text-signal">Routed to {nodeName(task.nodeId)}</span>
+            {task.reason && <span className="text-mute"> · {task.reason}</span>}
+          </span>
+        </p>
+      ) : (
+        task.reason && <p className="mt-2 text-sm text-mute">Why {nodeName(task.nodeId)}: {task.reason}</p>
+      )}
 
       {task.result && (
         <pre className="mt-2.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-ink/70 p-2.5 font-sans text-sm leading-relaxed text-fg">

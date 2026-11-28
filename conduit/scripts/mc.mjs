@@ -94,7 +94,7 @@ let current = null;
 let restarts = 0;
 function startTunnel() {
   let shown = false;
-  run("cloudflared", ["tunnel", "--no-autoupdate", "--url", `http://localhost:${port}`], "tunnel", {
+  run("cloudflared", ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`], "tunnel", {
     onLine: (l) => {
       const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(l);
       if (m && !shown) {

@@ -55,7 +55,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const storageMb = Number(env.CONDUIT_MAX_STORAGE_MB);
   return {
     port: Number(env.PORT) || 8080,
-    host: env.HOST || "0.0.0.0",
+    // Loopback by default: the tunnel and local workers need nothing more. HOST=0.0.0.0 opens it to the LAN (plain HTTP).
+    host: env.HOST || "127.0.0.1",
     apiKey,
     workerTokens,
     dataDir: env.CONDUIT_DATA_DIR || path.join(ROOT, ".data", "files"),

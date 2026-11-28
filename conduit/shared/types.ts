@@ -90,7 +90,7 @@ export type CommandRequest = CreateTaskRequest;
 export type CommandResult =
   | { kind: "task"; task: Task }
   | { kind: "file.send"; file: FileRef; delivery: FileDelivery; message: string }
-  /** More than one file matches. Ask the user, then call POST /api/files/:id/send with toNodeId. */
+  /** More than one file matches. Ask the user, then call POST /api/files/:id/send with { nodeId: toNodeId }. */
   | { kind: "clarify"; question: string; toNodeId: NodeId; options: FileRef[] }
   | { kind: "error"; message: string };
 

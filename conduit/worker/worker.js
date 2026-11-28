@@ -103,7 +103,7 @@ function taskDirs(taskId) {
 async function download(file) {
   if (!file || typeof file.id !== "string" || !/^[\w-]{1,100}$/.test(file.id)) throw new Error("Bad file id");
   if (Number(file.sizeBytes) > MAX_FILE) throw new Error(`${file.name} is larger than 25 MB`);
-  const res = await fetch(`${HTTP}/worker/files/${encodeURIComponent(file.id)}`, { headers: authHeaders() });
+  const res = await fetch(`${HTTP}/worker/files/${encodeURIComponent(file.id)}`, { headers: authHeaders(), signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`Download of ${file.name} refused (${res.status})`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_FILE) throw new Error(`${file.name} is larger than 25 MB`);
@@ -115,9 +115,9 @@ async function download(file) {
 
 let ws = null;
 let current = null; // the running job
+let myName = null; // display name from the MC's welcome, used in the agent prompt
 let reconnectTimer = null;
 let shuttingDown = false;
-let myName = null; // display name from the MC's welcome, used in the agent prompt
 
 const send = (m) => { try { if (ws?.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(m)); return true; } } catch {} return false; };
 const logTo = (job, line) => { if (!job.ended && String(line).trim()) send({ type: "log", taskId: job.id, line: String(line) }); };
@@ -331,13 +331,15 @@ async function runAgent(job, task, inputNames) {
   }
   const denials = Array.isArray(final.permission_denials) ? final.permission_denials : [];
   const denied = [...new Set(denials.map((d) => d?.tool_name || d?.toolName || "unknown"))].join(", ");
-  const m = raw.match(/^[ \t`*]*CONDUIT_STATUS:\s*(DONE|BLOCKED)(?::\s*(.*?))?[ \t`*]*$/im);
+  // The LAST status line counts, so a quoted "DONE" earlier can't hide a final "BLOCKED".
+  const m = [...raw.matchAll(/^[ \t`*]*CONDUIT_STATUS:\s*(DONE|BLOCKED)(?::\s*(.*?))?[ \t`*]*$/gim)].pop();
   const status = m ? m[1].toUpperCase() : null;
   const text = raw.replace(/^[ \t`*]*CONDUIT_STATUS:.*$/gim, "").trim();
   if (status === "BLOCKED") return { ok: false, text: `Blocked: ${(m[2] || "no reason given").trim()}\n\n${text}`.trim() };
   if (denials.length && status !== "DONE")
     return { ok: false, text: `The agent was denied permission for: ${denied}. It was not allowed to do part of what was asked.\n\n${text}`.trim() };
   if (denials.length) return { ok: true, text: `${text}\n\nNote: the agent was denied permission for: ${denied}.` };
+  if (!status) return { ok: true, text: `${text}\n\nNote: the agent did not report a CONDUIT_STATUS line; check the result.` };
   return { ok: true, text };
 }
 
@@ -366,6 +368,9 @@ async function runFakeAgent(job, task, outbox) {
 async function uploadOutbox(job, outbox) {
   const problems = [];
   let count = 0;
+  // The outbox itself must still be a real folder inside the workspace (not swapped for a symlink).
+  const top = fs.lstatSync(outbox);
+  if (!top.isDirectory() || top.isSymbolicLink() || !insideWorkspace(outbox)) return ["The outbox folder was replaced by a link, so nothing was sent back"];
   for (const ent of fs.readdirSync(outbox, { withFileTypes: true })) {
     if (job.ended || job.stopping) return null;
     const full = path.join(outbox, ent.name);
@@ -377,7 +382,14 @@ async function uploadOutbox(job, outbox) {
     if (count >= MAX_OUT_FILES) { problems.push(`${ent.name} not sent: at most ${MAX_OUT_FILES} files`); continue; }
     count++;
     try {
-      const body = fs.readFileSync(full);
+      // Open without following links, and refuse hard links: a file must really live in the outbox.
+      const fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+      let body;
+      try {
+        const fst = fs.fstatSync(fd);
+        if (!fst.isFile() || fst.nlink > 1) { problems.push(`${ent.name} is a link, not sent`); continue; }
+        body = fs.readFileSync(fd);
+      } finally { fs.closeSync(fd); }
       const res = await fetch(`${HTTP}/worker/tasks/${job.id}/files`, {
         method: "POST",
         headers: { ...authHeaders(), "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(ent.name) },
