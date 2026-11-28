@@ -145,22 +145,47 @@ events, so a reconnect or refetch never repeats an old result.
 `/?demo=1`, or the button on the pairing screen, uses a local mock backend with a "Demo data" banner. The app
 never falls back to fake data silently, so nobody presents fake results as real.
 
+### 18. Every UI speaks the same API, and only from the MC's origin
+
+The team built three UIs: `conduit/web` (served by default), `web-randeep/` and `YOUNG-UI/`. All three use the
+contract in `shared/types.ts`: the key header, a single-use socket ticket, `/api/commands` for anything the user
+says, and speaking on `task.done` / `task.failed`. A browser socket is accepted only from the MC's own origin (or one
+in `CONDUIT_ALLOWED_ORIGINS`), so a UI runs either served by the MC (`CONDUIT_WEB_DIR`) or through Vite's dev proxy.
+
+- UIs never call a protected route before the user has entered the key. The MC counts every refused request as a
+  failed login and locks that address out for up to 5 minutes after 10, so a key-less probe on each page load
+  would lock a phone out of its own MC.
+- The MC's Content-Security-Policy allows Google Fonts (stylesheets and fonts only), because both teammate UIs load
+  their fonts from it. Scripts, connections and images stay on the MC's origin, so inline scripts are moved into files.
+
 ## Operations
 
-### 18. State lives in memory
+### 19. State lives in memory
 
 Tasks, files and queues live in memory and in `.data/` for file bodies. Restarting the MC clears them.
 `POST /api/demo/reset` clears them without a restart. That's enough for a 4-hour build and a demo. A database
 would be the first change for real use.
 
-### 19. The worker is one file with no npm packages
+### 20. The worker is one file with no npm packages
 
 `worker/worker.js` uses only Node 22 built-ins, including `WebSocket` and `fetch`. Setting up a laptop means
 copying a folder and running `node worker.js`, the same on macOS and Windows. `--doctor` checks each requirement
 and prints the fix.
 
-### 20. One command runs the MC
+### 21. One command runs the MC
 
 `npm run mc` checks setup first, starts the server, keeps the Mac awake (`caffeinate`) and starts the tunnel.
 It waits until the tunnel address answers before saying it is ready. If the tunnel drops, it restarts the
 tunnel and the server keeps running.
+
+### 22. One backend
+
+A second MC server and worker were built in parallel at the repo root from the original brief. It was removed in
+favour of `conduit/` because the root version:
+- had one shared worker token, so any laptop could take another's name;
+- freed a laptop on cancel before the process had stopped, so in a real run the next queued task failed with
+  "already running a task";
+- counted a blocked agent run as done;
+- had no file transfer, and shell commands (`df -h`, `ls`) that don't exist on Windows.
+
+Its UI (`web-randeep`) was moved to the `conduit/` API instead. The removed code is in git history (commit 469e60c).

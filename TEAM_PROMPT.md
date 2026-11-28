@@ -3,6 +3,10 @@
 > Paste this whole file into your AI coding tool (Claude Code, Lovable, Cursor…) before you start.
 > It is the single source of truth for the team. If you change the API contract, change it HERE first and tell the team.
 
+> **Status:** the build lives in [`conduit/`](conduit/). Its contract is [`conduit/shared/types.ts`](conduit/shared/types.ts)
+> and [`conduit/docs/API.md`](conduit/docs/API.md); §3 to §6 below describe that build. §7 and §9 are the original plan.
+> Current work: [`conduit/docs/TEAM_TASKS.md`](conduit/docs/TEAM_TASKS.md). Why it is built this way: [`conduit/DECISIONS.md`](conduit/DECISIONS.md).
+
 ## 1. What we're building
 
 **Conduit** is a voice-controlled control room for a small fleet of computers.
@@ -31,17 +35,17 @@ You **say** a task. The **master computer (MC)** works out how big it is and han
 
 **Routing rules (MC):**
 1. If the user names a machine ("Young, …" / "send to Randeep"), it goes there. This overrides the size.
-2. Otherwise: BT → Sub #1. MT → Sub #2. ST → Sub #3 or Sub #4, whichever is idle (round-robin).
-3. If the target is busy or offline, **spill**. BT/MT can go to the next *stronger-or-equal* free node (BT: #1→#2; MT: #2→#1→#3). ST can go to any free sub, weakest first (#4→#3→#2→#1).
+2. Otherwise: BT → Sub #1. MT → Sub #2. ST → Sub #3 or Sub #4, alternating.
+3. If the target is busy or offline, **spill**: BT #1→#2; MT #2→#1→#3; ST to the other small-task machine, then #2→#1. The order lives in `conduit/shared/fleet.ts`.
 4. If nothing is free, queue it. Every routing decision stores a one-line `reason` that the UI shows (e.g. "MT → Arnav (Sub #2). Sub #2 is idle").
 
 ## 3. What a sub actually does with a task
 
-> **Team call (change it if you disagree):** a sub runs the task as an **AI coding agent job** in a sandbox folder, with a small allowlist of shell commands for quick system tasks.
+Built in `conduit/worker/worker.js` (one file, no npm packages):
 
-- `kind: "agent"` (default) runs a headless AI agent in the worker's workspace folder (`~/conduit-workspace`), e.g. `claude -p "<task text>" --output-format stream-json` (or Codex). stdout is streamed back as logs and the final message becomes `result`.
-- `kind: "shell"` runs **only** commands on the worker's allowlist (e.g. `git log --oneline -10`, `df -h`, `npm test`). No arbitrary shell from the phone.
-- Never run anything outside the workspace folder. Never put secrets in task text.
+- `kind: "agent"` (default) runs Claude Code headless (`claude -p`, prompt on stdin, `--output-format stream-json`) in the worker's workspace folder (`~/conduit-workspace`), with fixed safety flags and no shell unless that laptop sets `CONDUIT_ALLOW_TESTS=1`. Logs stream back, files the agent puts in `outbox/<taskId>/` come back to the MC, and the task is done only when the agent ends with `CONDUIT_STATUS: DONE`. The workspace folder is **not a sandbox**.
+- `kind: "shell"` runs **only** one of four command IDs: `disk-usage`, `git-log`, `git-status`, `npm-test` (the last one only with `CONDUIT_ALLOW_TESTS=1`). The MC sends the ID, never text, and the worker maps it to a fixed command. No arbitrary shell from the phone.
+- Never put secrets in task text.
 
 ## 4. Architecture
 
@@ -56,28 +60,36 @@ You **say** a task. The **master computer (MC)** works out how big it is and han
 ```
 
 - Only the **MC** (Aarav B) installs **`cloudflared`** and runs a **Cloudflare Tunnel** to its local server on port 8080. Nobody else installs anything for networking.
-  - **Quick start:** `cloudflared tunnel --url http://localhost:8080` prints a public `https://<random-words>.trycloudflare.com` URL. No account needed, but the URL changes every time it restarts, so post the new one in the team chat.
-  - **Stable URL (do this once it works):** a named tunnel on a domain in the team's Cloudflare account, e.g. `cloudflared tunnel create conduit`, then `cloudflared tunnel route dns conduit conduit.<our-domain>` and `cloudflared tunnel run --url http://localhost:8080 conduit`. The URL then stays the same all hackathon.
+  - **Quick start:** `npm run mc` in `conduit/` starts the server and a Quick Tunnel and keeps the Mac awake. It prints a public `https://<random-words>.trycloudflare.com` URL. No account needed, but the URL changes every time it restarts, so post the new one in the team chat.
+  - **Stable URL (optional, not wired into `npm run mc`):** a named tunnel on a domain in the team's Cloudflare account, e.g. `cloudflared tunnel create conduit`, then `cloudflared tunnel route dns conduit conduit.<our-domain>` and `cloudflared tunnel run --url http://localhost:8080 conduit`. The URL then stays the same all hackathon.
 - **Workers dial in to the MC** over `wss://<mc-url>/worker`, so only the MC's tunnel URL needs to be known. No port forwarding, no VPN, works from any network.
 - **Phone access:** just open the tunnel URL in the phone's browser. No app needed, and the same link works for judges.
-- The MC server listens on `127.0.0.1:8080` only; `cloudflared` on the same machine is the one way in.
+- The MC server listens on port 8080 (all interfaces by default; `HOST=127.0.0.1` in `conduit/.env` leaves the tunnel as the only way in).
 - **The URL is public**, so guard it:
-  - Workers send `CONDUIT_TOKEN` in their hello.
-  - Dashboards, phones and voiceOS send the MC's `CONDUIT_API_KEY` (see §6). Until it is set, the MC only answers on its own machine.
-  - Both secrets go out by private DM only. Never post the URL anywhere public. If there's time, put **Cloudflare Access** in front too.
-- Optional: set `CONDUIT_WEB_DIR` on the MC to serve the chosen frontend's build, so one Cloudflare URL gives both the site and the API.
+  - Each laptop has its own worker token (`CONDUIT_WORKER_TOKEN_SUB1` … in the MC's `.env`). `npm run packages` makes one zip per laptop with only that laptop's token.
+  - Dashboards, phones and voiceOS send the MC's `CONDUIT_API_KEY` (see §6), on the MC's own machine too. `npm run setup` generates every secret, and the MC refuses to start without them.
+  - Secrets go out by private DM only. Never post the URL anywhere public. If there's time, put **Cloudflare Access** in front too.
+- The MC serves `conduit/web` by default. Set `CONDUIT_WEB_DIR` (relative to `conduit/`, e.g. `../web-randeep/dist`) to serve another frontend's build, so one Cloudflare URL gives both the site and the API.
 
 ## 5. Voice (voiceOS)
 
-- **Primary:** the voiceOS integration. Spoken text arrives at the frontend or MC and becomes `POST /api/tasks` with `source: "voice"`. *(Whoever confirms how voiceOS hooks in, e.g. desktop app → our endpoint or its SDK, updates this section.)*
-- **Fallback, which must always work for the demo:** the browser **Web Speech API** (`SpeechRecognition`) behind a big push-to-talk mic button.
-- **Spoken replies:** when a task finishes, read a one-to-two sentence summary aloud with `speechSynthesis` (e.g. "Young finished the refactor. All 14 tests pass."). This is what makes the phone use case work.
+- **voiceOS:** [`conduit/voiceos/`](conduit/voiceos/README.md) is a voiceOS integration, an MCP server on the Mac with `send_task`, `list_fleet`, `get_task`, `cancel_task` and `send_file`. Tasks it sends are marked `source: "voice"`. voiceOS runs on the Mac only.
+- **Fallback, which must always work for the demo:** the browser **Web Speech API** (`SpeechRecognition`) behind a big push-to-talk mic button, plus a text box.
+- **Spoken replies:** read `spokenSummary` aloud with `speechSynthesis` on the `task.done` / `task.failed` events (e.g. "Young finished the refactor. All 14 tests pass."). This is what makes the phone use case work.
 
-## 6. API contract (backend ↔ all frontends) — DO NOT drift from this
+## 6. API contract (backend ↔ all frontends)
 
-Base URL: the MC's Cloudflare Tunnel URL, e.g. `https://conduit.<our-domain>` (or the current `trycloudflare.com` one). Locally on the MC it is `http://localhost:8080`. Frontends read it from `VITE_API_URL`. All JSON.
+The contract is [`conduit/shared/types.ts`](conduit/shared/types.ts) and [`conduit/docs/API.md`](conduit/docs/API.md).
+This is a summary; when they disagree, those files win. Change them only together with every caller, the tests and the docs.
 
-**Key:** through Cloudflare, every REST request carries `X-Conduit-Key: <CONDUIT_API_KEY>`, and the first message on `/ws` is `{ "type": "auth", "key": "<CONDUIT_API_KEY>" }`. A missing or wrong key gets 401 (REST) or close code 4001 (WebSocket). Frontends ask for the key once and keep it in the browser; never build it into the site. Requests from the MC's own machine need no key.
+**Base URL:** the MC's tunnel address, or `http://localhost:8080` on the MC. A frontend served by the MC, or through
+Vite's dev proxy, uses `/` (`VITE_API_URL=/`): the MC accepts browser WebSockets only from its own origin, or from
+origins listed in `CONDUIT_ALLOWED_ORIGINS` in `conduit/.env`. All JSON.
+
+**Auth**
+- Every `/api` route except `/api/health` needs `X-Conduit-Key: <CONDUIT_API_KEY>` (or `Authorization: Bearer <key>`), on the MC's own machine too. A missing or wrong key gets 401. After 10 failures from one address the MC answers 429 for up to 5 minutes, so never call a protected route before the user has entered the key.
+- Live events: `POST /api/ws-ticket` (with the key) returns `{ ticket, expiresInMs }`; connect to `/ws?ticket=<ticket>`. A ticket works once and expires after 30 s, so get a new one for every reconnect. The key never goes in a URL or a socket message.
+- Workers use their own per-laptop token in the `hello` message on `/worker`.
 
 ### Types
 ```ts
@@ -99,6 +111,11 @@ interface Node {
   lastSeen: string;        // ISO time
 }
 
+interface FileRef {
+  id: string; name: string; sizeBytes: number; sha256: string;
+  fromNodeId: NodeId | null; taskId: string | null; createdAt: string;
+}
+
 interface Task {
   id: string;
   text: string;                  // what the user said / typed
@@ -107,11 +124,13 @@ interface Task {
   size: Size;
   sizeSource: "llm" | "keywords" | "user";
   status: TaskStatus;
-  nodeId: NodeId | null;         // who it's assigned to
+  nodeId: NodeId | null;         // who runs it, or who it waits for
   reason: string;                // routing explanation shown in the UI
   logs: string[];                // streamed lines
   result: string | null;         // final answer / output
   spokenSummary: string | null;  // 1–2 sentences for text-to-speech
+  inputFileIds: string[];
+  outputFiles: FileRef[];        // files the worker sent back
   createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
 ```
@@ -119,29 +138,34 @@ interface Task {
 ### REST
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/api/health` | – (no key needed) | `{ ok: true, keyRequired }`: `keyRequired` is true when this caller must send the key |
-| GET | `/api/nodes` | – | `Node[]` |
+| GET | `/api/health` | – (no key needed) | `{ ok: true }` |
+| GET | `/api/nodes` | – | `Node[]` in rank order |
 | GET | `/api/tasks` | – | `Task[]` (newest first) |
 | GET | `/api/tasks/:id` | – | `Task` |
-| POST | `/api/tasks` | `{ text, source, kind?, size?, nodeId? }` | `Task` (already classified and routed) |
-| POST | `/api/tasks/:id/cancel` | – | `Task` |
-| POST | `/api/reset` | – | `{ ok: true, nodes: Node[] }`. Reset demo: stops running tasks, clears every task, frees every machine |
+| POST | `/api/commands` | `{ text, source, kind?, size?, nodeId?, inputFileIds? }` | `{ kind: "task", task }`, or `{ kind: "file.send", message, … }`, `{ kind: "clarify", question, options }`, `{ kind: "error", message }`. Use it for anything the user typed or said, so "send Young's report to Arnav" works |
+| POST | `/api/tasks` | same body | `Task` (always a task, already classified and routed) |
+| POST | `/api/tasks/:id/cancel` | – | `Task`. The machine stays busy until its worker confirms the process stopped |
+| POST | `/api/ws-ticket` | – | `{ ticket, expiresInMs }` |
+| POST | `/api/demo/reset` | `{ force?: true }` | `{ ok: true }`. Clears tasks, files and queues; refused while a task runs unless `force` |
+| | `/api/files`, `/api/deliveries` | | Files and deliveries: see `conduit/docs/API.md` |
 
-### Live events: WebSocket `wss://<mc-url>/ws`
+### Live events on `/ws`
 Every message is `{ type, data }`:
 - `node.updated` → `Node`
-- `task.created` / `task.updated` / `task.done` / `task.failed` → `Task`
+- `task.created` / `task.updated` → `Task`
+- `task.done` / `task.failed` → `Task`, sent once after `spokenSummary` is ready. Speak on these, not on a status change: a `task.updated` with the final status can come first, without the summary.
 - `task.log` → `{ taskId, line }`
-- `fleet.reset` → `{ nodes: Node[] }`: the demo was reset. Drop every task you hold and use these nodes.
+- `file.created` → `FileRef`, `file.delivery` → `FileDelivery`
+- `state.reset` → `{}`: the demo was reset. Drop local state and refetch.
 
-### Worker protocol: WebSocket `wss://<mc-url>/worker` (backend only)
-- Worker → MC on connect: `{ type: "hello", nodeId, token, specs: { cpuCores, ramTotalGb } }`
-- Worker → MC every 3s: `{ type: "heartbeat", cpu, ramUsedGb }`
-- MC → Worker: `{ type: "run", task }`, `{ type: "cancel", taskId }`
-- Worker → MC: `{ type: "log", taskId, line }`, `{ type: "done", taskId, result }`, `{ type: "failed", taskId, error }`
-- `token` is a shared secret from `.env` (`CONDUIT_TOKEN`). The MC rejects workers without it.
+Ignore types you don't know. After a reconnect, refetch nodes and tasks.
+
+### Worker protocol: `/worker` (backend only)
+`WorkerToMc` and `McToWorker` in `conduit/shared/types.ts`. Close codes: `4001` rejected, `4002` that node is already connected, `4003` silent for 12 s.
 
 ## 7. Who does what
+
+*(The original plan. What was built is in `conduit/`.)*
 
 ### Arnav — Backend (MC server + worker)
 Stack: **Node.js + TypeScript, Express + `ws`**, in-memory store (no database needed for the demo).
@@ -184,18 +208,15 @@ Pick a different angle each, so the iterations actually differ. Suggestions, not
 | 3:45–4:00 | Buffer. Submit. |
 
 ## 10. Demo script (rehearse it)
-1. Open Conduit on a phone. Show the fleet: 4 subs online.
-2. Say: *"Summarize the README."* → ST → lands on Aarav D or Randeep → spoken summary.
-3. Say: *"Write unit tests for the utils file."* → MT → Arnav.
-4. Say: *"Build a landing page for Conduit."* → BT → Young. Watch the logs stream.
-5. While Young is busy, send another BT → it **spills or queues** and the UI explains why.
-6. Pitch line: *"Your computers keep working while you walk."*
+
+The timed script, checked against the real router, with recovery steps: [`conduit/docs/DEMO.md`](conduit/docs/DEMO.md).
+Pitch line: *"Your computers keep working while you walk."*
 
 ## 11. Sponsors
 Lovable (frontend builds), Hetzner (optional: an always-on box for the MC if a laptop can't stay up), Whimsical (architecture diagram for the pitch). Units, Nimble, CANtutor and Advance Labs: check what each one offers on the hackathon page and use it where it fits naturally. Don't force it.
 
 ## 12. Ground rules
-- The API contract in §6 is law. Change it here first.
+- The API contract is `conduit/shared/types.ts` + `conduit/docs/API.md`. Change them together with every caller, the tests and the docs.
 - Mock mode always. Nobody waits on anybody.
-- Commit small and often. Each frontend iteration lives in its own folder: `web-randeep/`, `web-aaravd/`, `web-aaravb/`, `web-young/`. The backend lives in `server/` and `worker/`.
+- Commit small and often. The backend, worker, voiceOS integration and main web app live in `conduit/`. Frontend iterations live in their own folders: `web-randeep/`, `YOUNG-UI/`.
 - No secrets in the repo (`.env` is gitignored). No arbitrary shell execution.

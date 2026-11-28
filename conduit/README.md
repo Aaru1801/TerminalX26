@@ -40,6 +40,12 @@ Practice project with a planted bug: `node sample-project/install.mjs`.
 When the tunnel address changes, rerun with the new `--mc`. Add `--fake` to test without Claude Code.
 Tasks run in `~/conduit-workspace` (Windows: `%USERPROFILE%\conduit-workspace`).
 
+## Other UIs
+
+`web-randeep/` and `YOUNG-UI/` at the repo root are the teammates' UI iterations on the same API (the root README
+says how to run each). To have the MC serve one instead of `web/`: build it, then
+`CONDUIT_WEB_DIR=../web-randeep/dist npm run mc` (paths are relative to this folder).
+
 ## voiceOS
 
 See [voiceos/README.md](voiceos/README.md): VoiceOS → Settings → Agent Mode → Integrations → Install from folder → `voiceos/`.

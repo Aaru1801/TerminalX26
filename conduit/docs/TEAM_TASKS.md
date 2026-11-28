@@ -39,6 +39,9 @@ PowerShell checks (cancel kills the tree, disk usage). Follow [TEAM_SETUP.md](TE
 
 ## Part 2: Automated tests and security review  (folders: `server/test/`, small fixes in `server/src/`)
 
+**Status (2026-11-28): done** (PR #1, merged). 89 tests pass with `npm test`; a teardown hang in `worker.test.ts`
+on Linux was fixed afterwards. `npm run dev` exists.
+
 1. Add `server/test/*.test.ts` (run with `npm test`, uses `node:test` via tsx). Start the app with
    `createConduit(cfg)` from `server/src/app.ts` on a random port with throwaway secrets. Cover:
    routing and spill order, name matching ("fix the young-user bug" is not Young, bare "Aarav" pins nothing),
@@ -52,6 +55,11 @@ PowerShell checks (cancel kills the tree, disk usage). Follow [TEAM_SETUP.md](TE
    against the README's Safety section. Fix real problems; never weaken a test to make it pass.
 
 ## Part 3: voiceOS, phone, demo  (folders: `voiceos/`, `web/`, `docs/`)
+
+**Status (2026-11-28):** item 4 is done. `web-randeep` has a Reset demo button; `web/` does not yet (item 3).
+All three UIs (`web/`, `web-randeep/`, `YOUNG-UI/`) were tested in a browser against a real MC with fake workers,
+at desktop and phone size: key, routing, spoken results, file send, cancel, no sideways scrolling, no console errors.
+Still to do: items 1, 2 and 5 need the real Mac, voiceOS and phones.
 
 1. voiceOS (required by the hackathon): `cd voiceos && bun install && bun verify.ts`, then VoiceOS →
    Settings → Agent Mode → Integrations → Install from folder → `voiceos/`. Paste `CONDUIT_API_KEY` in the setup

@@ -22,17 +22,15 @@ Read this first in a fresh session. It covers the project, where the work is, an
 
 ## Where things are
 
-- **`TEAM_PROMPT.md`** (on `main`, pushed): the shared build prompt for every dev.
-  - §6 is the API contract:
-    - REST: `/api/health`, `/api/nodes`, `/api/tasks`, `POST /api/tasks`, `/api/tasks/:id/cancel`
-    - WebSocket `/ws` sending `{type, data}` events
-    - Routing and spill rules.
+- **`TEAM_PROMPT.md`**: the shared build prompt for every dev. §6 summarizes the API contract.
+  The real contract is `conduit/shared/types.ts` and `conduit/docs/API.md`: the MC is the server in `conduit/`.
   - §7 says each machine's card must show, live, what it is doing: the task, how long it has run, its latest log line, what's queued next, and "Idle" when free.
 - **`web-randeep/`:** Randeep's frontend. Vite, React 19, TypeScript, lucide-react, plain CSS.
-  - Built on branch **`randeep/frontend`** and merged into local **`main`**. **Not pushed.**
+  - On `main`.
   - Run it with `npm --prefix web-randeep run dev` (port 5174). In the desktop app, use the `web-randeep` entry in `.claude/launch.json`.
   - Without `VITE_API_URL`, or when the MC can't be reached, it runs an in-browser **practice backend** (`src/conduit/practice.ts`). The practice backend routes, spills to other machines, queues, cancels and writes logs. The page labels all its data as practice data.
-  - To use real data, set `VITE_API_URL` in `.env` to the MC's Cloudflare Tunnel URL (see `.env.example`). Off the MC, the site also needs the MC's `CONDUIT_API_KEY`, entered once in the browser.
+  - To use real data, set `VITE_API_URL=/` (see `.env.example`): in dev, Vite proxies `/api` and `/ws` to the MC on port 8080; for the demo, the MC serves the build (`CONDUIT_WEB_DIR=../web-randeep/dist npm run mc`). A full URL to the MC works only if the MC lists this page's origin in `CONDUIT_ALLOWED_ORIGINS`, because the MC accepts the live socket only from its own origin. The site asks once for the MC's `CONDUIT_API_KEY`.
+  - `src/conduit/live.ts` speaks the `conduit/` API: the key header, a single-use ticket for `/ws`, `/api/commands` (so "send Young's report to Arnav" works), and `/api/demo/reset`. Spoken results fire on `task.done` / `task.failed`, which arrive once the summary is ready.
 - **Code layout:**
   - `src/conduit/`: types, live and practice backends, `useConduit`, and `voice.ts` (Web Speech recognition, spoken results, mic level, and `postMessage({type:'conduit.say', text})` as the voiceOS hook).
   - `src/components/`:
@@ -63,19 +61,16 @@ Read this first in a fresh session. It covers the project, where the work is, an
 - Use **Cloudflare** (not Tailscale or Syncthing) to link the machines. Only the MC runs `cloudflared`: a Cloudflare Tunnel to its server on `127.0.0.1:8080`. Workers dial in over `wss://` through that URL, and phones just open it in a browser.
 - Quick tunnel: `cloudflared tunnel --url http://localhost:8080` gives a random `trycloudflare.com` URL that changes on restart. For a stable URL, use a named tunnel on the team's domain.
 - **Security:**
-  - `CONDUIT_TOKEN` (workers) and `CONDUIT_API_KEY` (dashboards, phones, voiceOS) go out only by private DM, never in the repo or group chat.
+  - Each laptop's own worker token and the `CONDUIT_API_KEY` (dashboards, phones, voiceOS) go out only by private DM, never in the repo or group chat.
   - No secrets in the repo (`.env` is gitignored).
   - No arbitrary shell commands from the phone.
 
 ## Open items
 
 1. Build the **next frontend iteration**. Ask Randeep for the direction first.
-2. Done: `TEAM_PROMPT.md` uses the MC's Cloudflare Tunnel URL and documents the key (§4, §6).
-3. Done: Cloudflare Tunnel setup steps are in `TEAM_PROMPT.md` §4.
-4. Done: `randeep/frontend` is merged into local `main`. Push it only when they ask.
-5. Mic: the site works on Randeep's phone over the tunnel, but the mic heard nothing. Fixed in `voice.ts` (phones no longer open a second mic stream for the sphere; iPhone words that never turn final are kept; every speech error now shows a message). Re-test on the phone.
-6. **Install the voiceOS integration and test real spoken commands.** The hackathon requires it. Today the only hook is `postMessage({type:'conduit.say', text})` and `/api/voice` on the MC.
-7. Test on a real iPhone and a real Android phone, including "Add to Home Screen".
-8. Done: **"Reset demo"** button on the Tasks page (two taps). It calls `POST /api/reset` on the MC, which sends a `fleet.reset` event to every open screen. In practice data it clears the in-browser backend.
-9. Write `DECISIONS.md`, the architecture doc with a Mermaid diagram, and the 2-minute demo script.
-10. Rehearse the demo.
+2. Mic: the site works on Randeep's phone over the tunnel, but the mic heard nothing. Fixed in `voice.ts` (phones no longer open a second mic stream for the sphere; iPhone words that never turn final are kept; every speech error now shows a message). Re-test on the phone.
+3. **Install the voiceOS integration and test real spoken commands.** The hackathon requires it. The team integration is `conduit/voiceos/` (an MCP server on the Mac); its tasks show up in this site live.
+4. Test on a real iPhone and a real Android phone, including "Add to Home Screen".
+5. Done: **"Reset demo"** button on the Tasks page (two taps). It calls `POST /api/demo/reset` with `force` on the MC, which sends `state.reset` to every open screen. In practice data it clears the in-browser backend.
+6. Done: `conduit/DECISIONS.md`, `conduit/docs/ARCHITECTURE.md` (Mermaid diagram) and `conduit/docs/DEMO.md` (2-minute script).
+7. Rehearse the demo.
