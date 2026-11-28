@@ -19,6 +19,10 @@ export interface Config {
   anthropicBaseUrl: string | null;
   classifierModel: string;
   quiet: boolean;
+  /** MC-side backstop for a running task. Defaults to the worker's own timeout plus a minute. */
+  taskTimeoutMs?: number;
+  /** Drop a worker after this long without any message. Defaults to LIMITS.workerSilentMs. */
+  workerSilentMs?: number;
 }
 
 const PLACEHOLDER = /^(change-?me|placeholder|your[-_ ]|xxx+|todo|secret|password|example|test$)/i;

@@ -105,7 +105,11 @@ export function createConduit(cfg: Config) {
   const tickets = new Map<string, number>();
   const authFails = createLimiter(10, 5 * 60_000);
   const taskRate = createLimiter(30, 60_000);
+  const deadlines = new Map<string, NodeJS.Timeout>();
+  const taskTimeoutMs = cfg.taskTimeoutMs ?? LIMITS.taskTimeoutMs + 60_000;
+  const silentMs = cfg.workerSilentMs ?? LIMITS.workerSilentMs;
   let storageUsed = 0;
+  let reserved = 0; // bytes of uploads still streaming in
 
   // The file index lives in memory, so storage left by an earlier run is unreachable. Remove only our own names.
   mkdirSync(cfg.dataDir, { recursive: true });
@@ -149,6 +153,7 @@ export function createConduit(cfg: Config) {
       if (!sent) continue;
       Object.assign(task, { status: "running", nodeId: node.id, reason: choice.reason + (notes.get(task.id) ?? ""), startedAt: now() });
       Object.assign(node, { status: "busy", currentTaskId: task.id });
+      deadlines.set(task.id, setTimeout(() => timedOut(task), taskTimeoutMs));
       emit("task.updated", task);
       emit("node.updated", node);
     }
@@ -162,15 +167,20 @@ export function createConduit(cfg: Config) {
     emit("node.updated", node);
   }
 
-  /** The only way a running task ends. Safe to call twice: the second call does nothing. */
-  async function finish(task: Task, ok: boolean, output: string) {
+  /**
+   * The only way a running task ends. Safe to call twice: the second call does nothing.
+   * keepBusy: the laptop may still be running it, so the machine stays busy until its worker confirms.
+   */
+  async function finish(task: Task, ok: boolean, output: string, keepBusy = false) {
     if (task.status !== "running") return;
+    clearTimeout(deadlines.get(task.id));
+    deadlines.delete(task.id);
     task.status = ok ? "done" : "failed";
     task.result = clip(output, LIMITS.resultChars);
     task.finishedAt = now();
     const nodeId = task.nodeId!;
     const who = getNode(nodeId)!.name;
-    release(nodeId, task.id);
+    if (!keepBusy) release(nodeId, task.id);
     emit("task.updated", task);
     dispatch();
     try {
@@ -179,6 +189,16 @@ export function createConduit(cfg: Config) {
       task.spokenSummary = plainSummary(who, task.result, ok);
     }
     if (tasks.includes(task)) emit(ok ? "task.done" : "task.failed", task); // once, with the summary ready
+  }
+
+  /** MC-side backstop. The worker has its own, shorter timeout, so this fires only if the worker hangs. */
+  function timedOut(task: Task) {
+    deadlines.delete(task.id);
+    if (task.status !== "running") return;
+    const who = getNode(task.nodeId!)!.name;
+    sendTo(task.nodeId!, { type: "cancel", taskId: task.id });
+    const mins = Math.max(1, Math.round(taskTimeoutMs / 60_000));
+    void finish(task, false, `${who} did not finish within ${mins} minute(s). The MC stopped waiting and asked the laptop to stop it.`, true);
   }
 
   function parseTask(b: any): CreateTaskRequest {
@@ -201,6 +221,8 @@ export function createConduit(cfg: Config) {
   }
 
   async function createTask(input: CreateTaskRequest): Promise<Task> {
+    if (tasks.filter((t) => t.status === "queued").length >= LIMITS.tasksQueuedMax)
+      throw new HttpError(429, `${LIMITS.tasksQueuedMax} tasks are already waiting. Cancel some or wait.`, 30);
     const guess = await classify(llm, input.text);
     const pinned = input.nodeId ?? namedNode(input.text);
     const task: Task = {
@@ -233,6 +255,8 @@ export function createConduit(cfg: Config) {
       Object.assign(task, { status: "cancelled", finishedAt: now(), result: "Cancelled before it started." });
       emit("task.updated", task);
     } else if (task.status === "running") {
+      clearTimeout(deadlines.get(task.id));
+      deadlines.delete(task.id);
       Object.assign(task, { status: "cancelled", finishedAt: now(), result: "Cancelled." });
       emit("task.updated", task);
       // The machine stays busy until its worker confirms the whole process tree has stopped.
@@ -261,7 +285,7 @@ export function createConduit(cfg: Config) {
       if (blocked) return reject(new HttpError(400, blocked));
       const declared = Number(req.headers["content-length"]) || 0;
       if (declared > LIMITS.fileBytes) return reject(new HttpError(413, "File is larger than 25 MB"));
-      if (storageUsed + declared > cfg.maxStorageBytes) return reject(new HttpError(507, "Conduit storage is full. Reset the demo state or delete files."));
+      if (storageUsed + reserved + declared > cfg.maxStorageBytes) return reject(new HttpError(507, "Conduit storage is full. Reset the demo state or delete files."));
 
       const id = randomUUID();
       const target = path.join(cfg.dataDir, id);
@@ -270,9 +294,11 @@ export function createConduit(cfg: Config) {
       let size = 0;
       let head = Buffer.alloc(0);
       let settled = false;
+      const unreserve = () => void (reserved -= size);
       const fail = (e: Error) => {
         if (settled) return;
         settled = true;
+        unreserve();
         req.unpipe(out);
         out.destroy();
         rmSync(target, { force: true });
@@ -281,8 +307,9 @@ export function createConduit(cfg: Config) {
       req.on("data", (chunk: Buffer) => {
         if (settled) return;
         size += chunk.length;
+        reserved += chunk.length;
         if (size > LIMITS.fileBytes) return fail(new HttpError(413, "File is larger than 25 MB"));
-        if (storageUsed + size > cfg.maxStorageBytes) return fail(new HttpError(507, "Conduit storage is full."));
+        if (storageUsed + reserved > cfg.maxStorageBytes) return fail(new HttpError(507, "Conduit storage is full."));
         if (head.length < 4096) head = Buffer.concat([head, chunk]).subarray(0, 4096);
         hash.update(chunk);
       });
@@ -294,6 +321,7 @@ export function createConduit(cfg: Config) {
         if (size === 0) return fail(new HttpError(400, "The file is empty"));
         if (looksLikePrivateKey(head)) return fail(new HttpError(400, "This file contains a private key, so Conduit refuses it"));
         settled = true;
+        unreserve();
         const ref: FileRef = {
           id, name: sanitizeName(rawName), sizeBytes: size, sha256: hash.digest("hex"),
           fromNodeId: meta.fromNodeId, taskId: meta.taskId, createdAt: now(),
@@ -647,14 +675,18 @@ export function createConduit(cfg: Config) {
         const error = m.ok === true ? "The saved file's hash did not match" : clip(String(m.error ?? "The laptop refused the file"), 300);
         return settle(p.d.id, ok, typeof m.savedAs === "string" ? sanitizeName(m.savedAs) : undefined, error);
       }
+      // A task that ended on the MC side (cancelled, timed out, or cleared by a reset) keeps its machine
+      // busy until the worker confirms the process tree is gone. This is that confirmation.
+      if ((m.type === "done" || m.type === "failed") && typeof m.taskId === "string" && node.currentTaskId === m.taskId) {
+        const t = tasks.find((x) => x.id === m.taskId);
+        if (!t || t.status !== "running") {
+          release(id, m.taskId);
+          return dispatch();
+        }
+      }
       // A worker may only report on a task assigned to it.
       const task = tasks.find((t) => t.id === m.taskId && t.nodeId === id);
-      if (!task) return;
-      if (task.status === "cancelled" && (m.type === "done" || m.type === "failed")) {
-        release(id, task.id); // the worker confirmed the process tree is gone
-        return dispatch();
-      }
-      if (task.status !== "running" || node.currentTaskId !== task.id) return;
+      if (!task || task.status !== "running" || node.currentTaskId !== task.id) return;
       if (m.type === "log") addLog(task, String(m.line ?? ""));
       else if (m.type === "done") void finish(task, true, String(m.result ?? ""));
       else if (m.type === "failed") void finish(task, false, String(m.error ?? "Unknown error"));
@@ -687,11 +719,11 @@ export function createConduit(cfg: Config) {
   // Workers that go silent (sleeping laptop, lost Wi-Fi) are dropped. Pings keep idle browser sockets open through the tunnel.
   const sweep = setInterval(() => {
     for (const [id, ws] of workers)
-      if (Date.now() - Date.parse(getNode(id)!.lastSeen) > LIMITS.workerSilentMs) {
+      if (Date.now() - Date.parse(getNode(id)!.lastSeen) > silentMs) {
         ws.close(WORKER_CLOSE.silent, "no heartbeat");
         setTimeout(() => ws.terminate(), 1000).unref();
       }
-  }, 3000);
+  }, Math.min(3000, Math.max(50, silentMs / 4)));
   const pinger = setInterval(() => {
     for (const c of clients) if (c.readyState === WebSocket.OPEN) c.ping();
   }, 25_000);
@@ -702,6 +734,7 @@ export function createConduit(cfg: Config) {
     clearInterval(sweep);
     clearInterval(pinger);
     for (const p of pending.values()) clearTimeout(p.timer);
+    for (const t of deadlines.values()) clearTimeout(t);
     for (const ws of [...workers.values(), ...clients]) ws.terminate();
     return new Promise<void>((resolve) => {
       server.close(() => resolve());

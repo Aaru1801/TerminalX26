@@ -27,7 +27,9 @@ export function baseName(raw: string): string {
 /** Why Conduit refuses to store or forward a file with this name, or null. */
 export function blockedReason(raw: string): string | null {
   const base = baseName(raw);
-  return BLOCKED.some((re) => re.test(base))
+  // Windows and sanitizeName drop trailing dots and spaces, so "id_rsa." must count as "id_rsa".
+  const stored = base.replace(/[. ]+$/, "");
+  return BLOCKED.some((re) => re.test(base) || re.test(stored))
     ? `"${base.slice(0, 60)}" looks like a secret or credential file, so Conduit refuses it`
     : null;
 }

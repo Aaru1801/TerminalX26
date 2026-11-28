@@ -12,7 +12,7 @@ The types live in [`shared/types.ts`](../shared/types.ts). JSON everywhere excep
 | Workers | Their own per-laptop token, in the `hello` message on `/worker` and as `Authorization: Bearer <token>` plus `x-conduit-node: <nodeId>` on `/worker/...` HTTP routes |
 
 Errors are `{ "error": "message" }` with a matching status: `400` bad input, `401` missing or wrong key,
-`404` not found, `409` conflict (for example the laptop is offline), `413` too large, `429` rate limited
+`404` not found, `409` conflict (for example the laptop is offline), `413` too large, `429` rate limited or more than 100 tasks already waiting
 (with `Retry-After`), `507` storage full.
 
 ## REST
@@ -42,7 +42,7 @@ Notes:
 - `POST /api/files/:id/send` answers `200` with `status: "delivered"` only after that worker confirmed the
   file arrived and its SHA-256 matched. A refused or timed-out delivery answers `200` with
   `status: "failed"` and an `error`. An offline laptop answers `409`.
-- Upload limits: 25 MB per file, 20 files per task, 500 MB in total. Names such as `.env`, private keys
+- Upload limits: 25 MB per file, 20 files per task, 500 MB in total. An oversized upload may be refused by closing the connection before the body is read, so clients should treat a reset upload as refused. Names such as `.env`, private keys
   and credential files are refused. Name filtering cannot catch every secret.
 
 ## Live events on `/ws`
