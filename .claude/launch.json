@@ -1,0 +1,61 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-randeep",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web-randeep",
+        "run",
+        "dev"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "web-randeep-hero",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web-randeep",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5180",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "conduit-mc",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "dev:sim"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "web-randeep-live",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web-randeep",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5181",
+        "--strictPort"
+      ],
+      "env": {
+        "VITE_API_URL": "http://localhost:8080"
+      },
+      "port": 5181
+    }
+  ]
+}

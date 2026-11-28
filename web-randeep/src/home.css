@@ -1,0 +1,452 @@
+/* The home page: paper, ink, one lime. Everything is scoped under .home. */
+
+.home {
+  --paper: #efe9dd;
+  --note: #fbf8f1;
+  --ink: #1f1c17;
+  --muted: #5d564b;
+  --lime: #c6f24e;
+  --boil: url(#boil0);
+  position: relative;
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  letter-spacing: -0.01em;
+  overflow-x: clip;
+}
+html.on-home,
+html.on-home body {
+  background: #efe9dd;
+}
+
+.home a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---------- nav ---------- */
+.h-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px clamp(18px, 4vw, 48px);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  backdrop-filter: blur(10px);
+}
+.h-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 750;
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.h-brand svg {
+  width: 30px;
+  height: 30px;
+}
+.h-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.h-txt {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.75;
+  transition: opacity 0.2s;
+}
+.h-txt:hover {
+  opacity: 1;
+}
+
+.h-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  height: 3em;
+  padding: 0 1.45em;
+  border-radius: 999px;
+  font: 600 15px/1 var(--display);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s, color 0.2s;
+}
+.h-pill svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.h-pill--ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.h-pill--ghost {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.h-pill--lime {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink), 3px 4px 0 var(--ink);
+}
+@media (hover: hover) {
+  .h-pill:hover {
+    transform: translateY(-2px) rotate(-1deg);
+  }
+  .h-pill--ghost:hover {
+    background: var(--note);
+  }
+}
+.h-nav .h-pill {
+  font-size: 14px;
+  height: 40px;
+}
+
+/* ---------- the hero stage ---------- */
+.h-stage {
+  position: relative;
+  height: 460svh;
+}
+.h-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.h-frame {
+  position: relative;
+  container-type: inline-size;
+  width: min(100vw, 160svh);
+  aspect-ratio: 1440 / 900;
+}
+.h-frame.is-m {
+  width: min(100vw, calc(100svh * 390 / 844));
+  aspect-ratio: 390 / 844;
+}
+.h-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.h-copy {
+  position: absolute;
+  left: 5.6cqw;
+  top: 13%;
+  width: 58cqw;
+}
+.h-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin: 0;
+  font-size: max(11px, 0.95cqw);
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.h-eyebrow i {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.h-copy h1 {
+  margin: 0.4em 0 0;
+  font-size: 5.4cqw;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  font-weight: 760;
+  font-variation-settings: 'opsz' 96;
+}
+.home em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  padding-right: 0.04em;
+}
+.h-hl {
+  position: relative;
+  isolation: isolate;
+  white-space: nowrap;
+}
+.h-hl-mark {
+  position: absolute;
+  z-index: -1;
+  inset: 0.2em -0.09em 0.02em -0.07em;
+  background: var(--lime);
+  border-radius: 0.14em 0.34em 0.22em 0.4em;
+  transform-origin: 0 50%;
+  transform: scaleX(0) rotate(-1.6deg);
+}
+.h-lede {
+  margin: 1.15em 0 0;
+  max-width: 33em;
+  font-size: max(14px, 1.3cqw);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.h-lede--short {
+  display: none;
+}
+.h-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8em;
+  margin-top: 1.7em;
+  font-size: max(12px, 1.05cqw);
+}
+.h-ctas .h-pill {
+  font-size: inherit;
+}
+
+/* phone: the frame becomes a portrait card */
+.is-m .h-copy {
+  left: 6.5%;
+  top: 10.4%;
+  width: 87%;
+}
+.is-m .h-eyebrow {
+  font-size: 2.9cqw;
+}
+.is-m h1 {
+  font-size: 11.4cqw;
+}
+.is-m .h-lede {
+  display: none;
+}
+.is-m .h-lede--short {
+  display: block;
+  font-size: 3.85cqw;
+  margin-top: 0.9em;
+}
+.is-m .h-ctas {
+  font-size: 3.6cqw;
+  margin-top: 1.2em;
+  gap: 0.6em;
+}
+
+/* scene parts */
+.h-scene .hand {
+  font-family: var(--hand);
+  font-weight: 600;
+  fill: var(--ink);
+}
+.h-scene .hand.mute {
+  fill: var(--muted);
+}
+.h-scene .lbl {
+  font-family: var(--display);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  fill: var(--muted);
+}
+.h-scene .tag {
+  font-family: var(--display);
+  font-weight: 760;
+  letter-spacing: -0.02em;
+  fill: var(--ink);
+}
+.h-scene .wob {
+  filter: var(--boil);
+}
+.h-scene .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.h-scene .mute-line {
+  stroke: var(--muted);
+}
+.h-scene .paper {
+  fill: var(--note);
+}
+.h-scene .tape {
+  fill: rgb(198 242 78 / 0.78);
+}
+.h-scene .inkfill {
+  fill: var(--ink);
+}
+.h-scene .inkfaint {
+  fill: rgb(31 28 23 / 0.16);
+}
+.h-scene .limefill {
+  fill: var(--lime);
+}
+.h-scene .wave rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: h-wave 0.8s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+.h-scene .wave rect:nth-child(2n) {
+  animation-duration: 0.62s;
+}
+.h-scene .wave rect:nth-child(3n) {
+  animation-duration: 0.95s;
+  animation-delay: -0.3s;
+}
+.h-scene .wave rect:nth-child(5n) {
+  animation-delay: -0.5s;
+}
+@keyframes h-wave {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* ---------- after the stage ---------- */
+.h-after {
+  position: relative;
+  padding: clamp(80px, 12vw, 160px) clamp(20px, 6vw, 96px) 56px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.h-after h2 {
+  margin: 0;
+  font-size: clamp(34px, 5vw, 64px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 740;
+  max-width: 14ch;
+}
+.h-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(16px, 2.4vw, 32px);
+  margin: clamp(40px, 6vw, 72px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.h-steps li {
+  background: var(--note);
+  border-radius: 28px;
+  padding: 28px 28px 32px;
+  box-shadow: 0 1px 0 rgb(31 28 23 / 0.06), inset 0 0 0 1px rgb(31 28 23 / 0.07);
+}
+.h-steps .n {
+  font-family: var(--hand);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+}
+.h-steps h3 {
+  margin: 14px 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.h-steps p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 16px;
+}
+
+.h-enter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: clamp(40px, 6vw, 64px);
+  text-decoration: none;
+  color: var(--ink);
+}
+.h-enter-note {
+  font-family: var(--hand);
+  font-size: 26px;
+  font-weight: 600;
+  transform: rotate(-2deg);
+}
+.h-enter .h-pill {
+  font-size: 16px;
+  height: 54px;
+}
+@media (hover: hover) {
+  .h-enter:hover .h-pill {
+    transform: translate(-1px, -2px) rotate(-1deg);
+    box-shadow: inset 0 0 0 1.5px var(--ink), 5px 6px 0 var(--ink);
+  }
+}
+
+.h-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: clamp(64px, 9vw, 120px);
+  padding-top: 24px;
+  border-top: 1px solid rgb(31 28 23 / 0.14);
+  color: var(--muted);
+  font-size: 14px;
+}
+.h-foot .hand {
+  font-family: var(--hand);
+  font-size: 22px;
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .h-steps {
+    grid-template-columns: 1fr;
+  }
+  .h-txt {
+    display: none;
+  }
+  .h-enter {
+    justify-content: flex-start;
+  }
+}
+
+.home .reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.home .reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h-scene .wave rect {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+  .home .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .h-pill {
+    transition: none;
+  }
+}
+
+/* the home page stays on paper, even when the dashboard is dark */
+html.on-home body::after {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}

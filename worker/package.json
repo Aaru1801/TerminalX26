@@ -1,0 +1,18 @@
+{
+  "name": "conduit-worker",
+  "private": true,
+  "type": "module",
+  "description": "Conduit worker: runs on each sub, dials in to the MC through its Cloudflare URL and runs tasks.",
+  "bin": {
+    "conduit-worker": "worker.js"
+  },
+  "scripts": {
+    "start": "node worker.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}
