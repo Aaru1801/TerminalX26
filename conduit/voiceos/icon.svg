@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Conduit">
+  <rect width="256" height="256" rx="56" fill="#0b1220"/>
+  <g fill="none" stroke="#5eead4" stroke-width="12" stroke-linecap="round">
+    <path d="M128 76v36"/>
+    <path d="M128 112 64 176"/>
+    <path d="M128 112 106 176"/>
+    <path d="M128 112 150 176"/>
+    <path d="M128 112 192 176"/>
+  </g>
+  <circle cx="128" cy="64" r="22" fill="#5eead4"/>
+  <g fill="#0b1220" stroke="#5eead4" stroke-width="10">
+    <circle cx="64" cy="188" r="14"/>
+    <circle cx="106" cy="188" r="14"/>
+    <circle cx="150" cy="188" r="14"/>
+    <circle cx="192" cy="188" r="14"/>
+  </g>
+</svg>

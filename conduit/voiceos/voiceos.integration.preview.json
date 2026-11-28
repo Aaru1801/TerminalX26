@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "description": "Development-only sample inputs used by bun verify.ts and the VoiceOS Integration Studio preview. Fixtures really run, so only the read-only tools have one: send_task, cancel_task and send_file would change the fleet.",
+  "tools": {
+    "list_fleet": { "args": {}, "expectedGlanceBlocks": 3 },
+    "get_task": { "args": {}, "expectedGlanceBlocks": 2 }
+  }
+}
