@@ -1,0 +1,14 @@
+{
+  "name": "conduit-voiceos",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "VoiceOS integration for Conduit: send tasks to the fleet by voice.",
+  "scripts": {
+    "verify": "bun verify.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.25.0"
+  }
+}

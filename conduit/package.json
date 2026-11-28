@@ -1,0 +1,17 @@
+{
+  "name": "conduit",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "npm install --prefix server && npm install --prefix web && node scripts/gen-secrets.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --prefix web && npm run typecheck --prefix server",
+    "start": "npm start --prefix server",
+    "mc": "node scripts/mc.mjs",
+    "test": "npm test --prefix server",
+    "fleet": "node scripts/fleet.mjs",
+    "secrets": "node scripts/gen-secrets.mjs",
+    "packages": "node scripts/make-packages.mjs"
+  }
+}

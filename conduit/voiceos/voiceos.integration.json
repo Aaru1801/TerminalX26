@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "id": "com.conduit.fleet",
+  "version": "1.0.0",
+  "name": "Conduit",
+  "summary": "Send tasks to your fleet of laptops by voice, check on them, and move files between machines.",
+  "description": "Conduit is a voice-controlled control room for a small fleet of computers. Say a task: the main computer sizes it, picks a teammate's laptop and sends it there.\n\nThis integration talks to the Conduit server running on this Mac (or its tunnel address). It needs the Conduit API key, which stays in VoiceOS and is never written into this folder.",
+  "icon": "icon.svg",
+  "categories": ["Developer Tools", "Productivity"],
+  "publisher": { "id": "conduit-team", "name": "Conduit team" },
+  "runtime": { "kind": "local-mcp", "command": "bun", "args": ["server.ts"] },
+  "permissions": [
+    { "kind": "network", "domains": ["localhost", "127.0.0.1", "*.trycloudflare.com"] }
+  ],
+  "preferences": [
+    {
+      "name": "CONDUIT_URL",
+      "title": "Conduit address",
+      "description": "Where the Conduit server runs. Keep the default on the main computer. If you use the tunnel instead, paste the https://....trycloudflare.com address that the start command prints.",
+      "type": "text",
+      "default": "http://localhost:8080",
+      "placeholder": "http://localhost:8080"
+    },
+    {
+      "name": "CONDUIT_API_KEY",
+      "title": "Conduit API key",
+      "description": "On the main computer: the CONDUIT_API_KEY line in conduit/.env",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "asr": {
+    "vocabulary": ["Conduit", "Young", "Arnav", "Randeep", "Aarav B", "Aarav D"]
+  },
+  "tools": [
+    {
+      "name": "send_task",
+      "title": "Send task",
+      "description": "Send a coding or computer task to the Conduit fleet of laptops. Conduit sizes the task and picks a machine, or uses the teammate the user names. Use when the user says to have, ask, tell or get a teammate (Young, Arnav, Randeep, Aarav B, Aarav D), 'the fleet' or 'Conduit' to do something, for example 'have Young refactor the auth module and run the tests', 'ask Conduit to summarize the README' or 'send this to Randeep: list the TODOs'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The task in the user's own words, without the teammate's name, e.g. 'refactor the auth module and run the tests'."
+          },
+          "machine": {
+            "type": "string",
+            "description": "The teammate whose laptop must run it: Young, Arnav, Randeep, Aarav B or Aarav D. Omit to let Conduit choose. A bare 'Aarav' is ambiguous: ask which one before calling."
+          },
+          "size": {
+            "type": "string",
+            "enum": ["BT", "MT", "ST"],
+            "description": "Optional size override. BT = big, multi-step or heavy. MT = one focused job. ST = quick and light. Omit to let Conduit classify the task."
+          }
+        },
+        "required": ["task"]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Send task to Conduit",
+          "children": [
+            { "type": "textField", "bind": "{{task}}", "label": "Task", "multiline": true, "required": true },
+            { "type": "textField", "bind": "{{machine}}", "label": "Machine", "placeholder": "Auto: Conduit picks one" },
+            { "type": "text", "text": "Size override: {{size}}", "variant": "caption", "color": "muted", "visibleIf": "{{size}}" }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                { "label": "Cancel", "role": "cancel" },
+                { "label": "Send task", "role": "confirm", "color": "accent" }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_fleet",
+      "title": "Fleet status",
+      "description": "List the Conduit fleet: every machine with its status (idle, busy or offline), CPU, RAM and the task it is running. Use when the user asks who is online, what the fleet or the laptops are doing, whether a teammate's machine is free or busy, or for the fleet status.",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "get_task",
+      "title": "Task status",
+      "description": "Get the status and result of a Conduit task: which machine ran it, why it was routed there, whether it is queued, running, done, failed or cancelled, the spoken summary, the result and any output files. Use when the user asks how a task is going, whether it finished, what the result was, or what a teammate's machine answered. Without a task id it reports the most recent task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "description": "The id of the task, as returned by send_task. Omit for the most recent task."
+          }
+        }
+      }
+    },
+    {
+      "name": "cancel_task",
+      "title": "Cancel task",
+      "description": "Cancel a queued or running Conduit task and stop its process on the laptop. Use when the user says to cancel, stop, abort or kill a task, or 'never mind' right after sending one. Without a task id it cancels the most recent queued or running task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "description": "The id of the task to cancel, as returned by send_task. Omit to cancel the most recent queued or running task."
+          }
+        }
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Cancel Conduit task",
+          "children": [
+            { "type": "text", "text": "Stops the task and kills its process on the laptop. Work in progress is lost." },
+            { "type": "textField", "bind": "{{taskId}}", "label": "Task id", "placeholder": "Most recent queued or running task" }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                { "label": "Keep it running", "role": "cancel" },
+                { "label": "Cancel task", "role": "confirm", "color": "danger" }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "send_file",
+      "title": "Send file",
+      "description": "Send a file that Conduit holds (a task output or an upload) to a teammate's laptop, through the main computer. Use when the user says to send, give, share or pass a file or a report to a teammate, for example 'send Young's report to Arnav'. If several files match, nothing is sent and the candidates come back: ask the user which one, then call again with its fileId.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file name or a short description in the user's words, e.g. 'report.md' or 'Young's report'."
+          },
+          "machine": {
+            "type": "string",
+            "description": "The teammate whose laptop receives it: Young, Arnav, Randeep, Aarav B or Aarav D. A bare 'Aarav' is ambiguous: ask which one before calling."
+          },
+          "fileId": {
+            "type": "string",
+            "description": "Exact file id, only after an earlier call answered with candidates and the user chose one."
+          }
+        },
+        "required": ["file", "machine"]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Send file through Conduit",
+          "children": [
+            { "type": "textField", "bind": "{{file}}", "label": "File", "required": true },
+            { "type": "textField", "bind": "{{machine}}", "label": "To", "required": true },
+            { "type": "text", "text": "It is saved into that laptop's Conduit inbox. Nothing there is overwritten.", "variant": "caption", "color": "muted" }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                { "label": "Cancel", "role": "cancel" },
+                { "label": "Send file", "role": "confirm", "color": "accent" }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
