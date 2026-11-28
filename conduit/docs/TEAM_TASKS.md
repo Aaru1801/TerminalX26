@@ -62,7 +62,7 @@ PowerShell checks (cancel kills the tree, disk usage). Follow [TEAM_SETUP.md](TE
    spoken results, reconnect after the phone sleeps, and "Add to Home Screen" (speech recognition may not work
    in the installed iPhone app; the text box must still work).
 3. Add a "Reset demo" button in the web app that calls `POST /api/demo/reset` (API exists, no UI yet).
-4. Write `DECISIONS.md`, `docs/ARCHITECTURE.md` (with a Mermaid diagram: phone/voiceOS → MC → tunnel →
+4. **Done:** [DECISIONS.md](../DECISIONS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DEMO.md](DEMO.md). Was: write `DECISIONS.md`, `docs/ARCHITECTURE.md` (with a Mermaid diagram: phone/voiceOS → MC → tunnel →
    workers, files through the MC) and `docs/DEMO.md` (2-minute script from the brief + recovery steps:
    if the network fails, `npm run fleet` on the MC or open `/?demo=1`).
 5. Rehearse the demo twice end to end.

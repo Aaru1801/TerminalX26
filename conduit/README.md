@@ -53,4 +53,7 @@ See [voiceos/README.md](voiceos/README.md): VoiceOS → Settings → Agent Mode 
 - Secret-looking files (`.env*`, keys, credentials) are refused, but name filtering cannot catch every secret.
 - The Quick Tunnel address is public: every route except `/api/health` needs the API key or a worker token.
 
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Why it is built this way: [DECISIONS.md](DECISIONS.md).
+Demo script and recovery steps: [docs/DEMO.md](docs/DEMO.md).
+
 API: [docs/API.md](docs/API.md). Contract types: [shared/types.ts](shared/types.ts).
