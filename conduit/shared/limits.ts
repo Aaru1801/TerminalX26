@@ -5,6 +5,8 @@ export const LIMITS = {
   logLinesPerTask: 500,
   resultChars: 20_000,
   tasksKept: 200,
+  /** Queued tasks waiting at once. More is refused with 429 so the list cannot grow without bound. */
+  tasksQueuedMax: 100,
   fileBytes: 25 * 1024 * 1024,
   filesPerTask: 20,
   fileNameChars: 120,

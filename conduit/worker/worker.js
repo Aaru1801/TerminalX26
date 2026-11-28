@@ -26,6 +26,7 @@ const MAX_FILE = 25 * 1024 * 1024;
 const MAX_OUT_FILES = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SHELL_COMMANDS = new Set(["disk-usage", "git-log", "git-status", "npm-test"]);
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)$/i;
 
 function die(msg) { console.error(msg); process.exit(1); }
 
@@ -42,6 +43,9 @@ try {
   const u = new URL(/^[a-z]+:\/\//i.test(MC_RAW) ? MC_RAW : `http://${MC_RAW}`);
   const secure = u.protocol === "https:" || u.protocol === "wss:";
   if (!["http:", "https:", "ws:", "wss:"].includes(u.protocol)) throw new Error("bad protocol");
+  // The token goes in every request. Plain http is fine on this machine or the local network, never across the internet.
+  if (!secure && !LOCAL_HOST.test(u.hostname))
+    die(`Refusing plain http to ${u.hostname}: the worker token would travel unencrypted. Use the https:// address from npm run mc.`);
   const rest = `${u.host}${u.pathname.replace(/\/+$/, "")}`;
   HTTP = `${secure ? "https" : "http"}://${rest}`;
   WS = `${secure ? "wss" : "ws"}://${rest}`;
@@ -375,7 +379,13 @@ async function uploadOutbox(job, outbox) {
     if (count >= MAX_OUT_FILES) { problems.push(`${ent.name} not sent: at most ${MAX_OUT_FILES} files`); continue; }
     count++;
     try {
-      const body = fs.readFileSync(full);
+      // Open without following links, so a file swapped for a symlink after the check above is refused.
+      const fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+      let body;
+      try {
+        if (!fs.fstatSync(fd).isFile()) throw new Error("not a regular file");
+        body = fs.readFileSync(fd);
+      } finally { fs.closeSync(fd); }
       const res = await fetch(`${HTTP}/worker/tasks/${job.id}/files`, {
         method: "POST",
         headers: { ...authHeaders(), "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(ent.name) },

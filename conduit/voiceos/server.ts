@@ -87,6 +87,12 @@ function baseUrl(): string {
   if (!/^https?:\/\/[^\s/]+/i.test(value)) {
     throw new Error(`CONDUIT_URL "${value}" is not a web address. Open Configure and set it to http://localhost:8080 or the tunnel address.`);
   }
+  // The API key goes in every request: plain http only to this Mac or the local network.
+  const host = new URL(value).hostname;
+  const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)$/i;
+  if (/^http:/i.test(value) && !local.test(host)) {
+    throw new Error(`CONDUIT_URL uses plain http to ${host}, which would send the API key unencrypted. Use the https:// tunnel address in Configure.`);
+  }
   return value;
 }
 
