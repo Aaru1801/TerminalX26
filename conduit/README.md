@@ -7,12 +7,13 @@ picks a teammate's laptop, runs it there with Claude Code, streams the logs, ret
 
 ```bash
 npm run setup      # installs server + web, writes .env with fresh secrets (never printed)
-npm run build      # builds the web app (served by the MC on port 8080)
+npm run build      # builds Randeep's UI (../web-randeep) that the MC serves on port 8080
 npm run mc         # server + Cloudflare Quick Tunnel + keeps the Mac awake; prints the https address
 ```
 
 Without the tunnel: `npm start`. Five local fake workers for a demo or a network-failure backup: `npm run fleet`.
-Web app with fake data and no backend at all: open `/?demo=1` (clearly labelled "Demo data").
+The MC serves Randeep's UI from `../web-randeep` (the original `conduit/web` is the fallback). Without an MC,
+`npm --prefix ../web-randeep run dev` shows clearly labelled practice data.
 
 Open the printed `https://….trycloudflare.com` on the phone and type the `CONDUIT_API_KEY` from `.env` once.
 

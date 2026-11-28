@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { KeyError, LiveBackend, saveKey, savedKey } from './live';
+import { KeyError, LiveBackend, apiBase, saveKey, savedKey } from './live';
 import { PracticeBackend } from './practice';
 import type { Backend, ConduitEvent, NewTask, Node, NodeId, Task } from './types';
 
@@ -76,7 +76,7 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
 
   useEffect(() => {
     let alive = true;
-    const url = import.meta.env.VITE_API_URL as string | undefined;
+    const url = apiBase();
 
     const usePractice = async (why: string) => {
       const p = new PracticeBackend();
@@ -110,7 +110,7 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
           setMode('locked');
           return;
         }
-        usePractice(`Couldn't reach ${url}, so this is practice data.`);
+        usePractice(`Couldn't reach the main computer${url === '/' ? '' : ` at ${url}`}, so this is practice data.`);
       }
     })();
 

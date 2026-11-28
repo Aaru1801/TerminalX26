@@ -1,4 +1,4 @@
-// Mirrors the API contract in TEAM_PROMPT.md §6. Change it there first.
+// The UI's view of the Conduit contract (conduit/shared/types.ts, conduit/docs/API.md).
 
 export type NodeId = 'mc' | 'sub1' | 'sub2' | 'sub3' | 'sub4';
 export type Size = 'BT' | 'MT' | 'ST';
@@ -34,6 +34,8 @@ export interface Task {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Files the task sent back (live MC only). */
+  outputFiles?: { id: string; name: string; sizeBytes: number }[];
 }
 
 export interface NewTask {
