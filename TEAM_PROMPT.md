@@ -146,6 +146,7 @@ Each of you builds **your own take** on the same app against the API above. At t
 **Every iteration must have:**
 1. **Mic button**: push-to-talk voice input (voiceOS, falling back to Web Speech API) plus a text box fallback. Show the live transcript.
 2. **Fleet view**: the MC plus 4 subs in rank order, each with name, role, BT/MT/ST badge, online/busy/offline, CPU/RAM bars, and current task. It should *feel* like a network (lines from MC → subs, with a pulse along the line when a task is dispatched).
+   - **Each machine's card shows, live, what it's doing right now:** the task text, how long it has been running, its latest log line, and what's queued for it next. An idle machine says "Idle". This uses data the API already provides (`Node.currentTaskId`, `Task.startedAt`, `task.log` events, queued tasks with that `nodeId`), so it needs no backend change.
 3. **Task feed**: each task shows text, size badge (BT/MT/ST), assigned node, the routing `reason`, status, live logs (collapsible), and result.
 4. **Spoken result**: reads `spokenSummary` aloud when a task finishes (toggleable).
 5. **Manual override**: pick the size or the target machine before sending.
