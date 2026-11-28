@@ -21,9 +21,11 @@ let output = "";
 before(async () => void (h = await startConduit()));
 after(() => h.close());
 afterEach(async () => {
-  if (child && child.exitCode === null) {
+  // A child killed by a signal keeps exitCode null and sets signalCode, and its "exit" event may already have fired.
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const exited = new Promise((r) => child!.once("exit", r));
     child.kill();
-    await new Promise((r) => child!.once("exit", r));
+    await exited;
   }
   child = null;
   rmSync(workspace, { recursive: true, force: true });
