@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  /* Black theme. Desert Sand + Smoky Rose stay as the accents from the team palette. */
+  --color-shell: #0a0a0b;      /* page */
+  --color-side: #0d0d0f;       /* sidebar */
+  --color-white: #121214;      /* raised surface (cards, inputs) */
+  --color-ink: #f2f2f3;        /* true light, for text on photos / primary buttons */
+  --color-sand: #e4bb97;       /* Desert Sand: primary accent */
+  --color-sand-deep: #c9966b;
+  --color-lav: #d6e3f8;        /* Lavender: small tasks */
+  --color-rose: #c97a83;       /* Smoky Rose, lifted for contrast on black */
+  --color-taupe: #ededee;      /* text */
+  --color-sand-50: #1d1813;    /* medium tint */
+  --color-lav-50: #141822;     /* small tint */
+  --color-blush: #20151a;      /* big tint */
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-display: "Instrument Serif", Georgia, serif;
+}
+
+html, body, #root { min-height: 100%; }
+body { margin: 0; color: var(--color-taupe); background: var(--color-shell); -webkit-font-smoothing: antialiased; }
+::selection { background: rgb(228 187 151 / .35); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(88 75 83 / .2) transparent; }
+
+/* motion */
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page-in { animation: page-in .45s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes flash { from { background-color: rgb(157 92 99 / .16); } to { background-color: transparent; } }
+.flash { animation: flash 1.4s ease-out; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.msg-in { animation: msg-in .35s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes breathe { 0%,100% { box-shadow: 0 0 0 0 rgb(157 92 99 / .4); } 50% { box-shadow: 0 0 0 5px rgb(157 92 99 / 0); } }
+.breathe { animation: breathe 1.6s ease-in-out infinite; }
+
+/* expandable rows: animate height with grid rows */
+.expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1); }
+.expand[data-open="true"] { grid-template-rows: 1fr; }
+.expand > div { overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
