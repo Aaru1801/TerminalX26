@@ -72,3 +72,23 @@ The server's log (in the integration's log view) shows one line per action and n
   run, so the three tools that change the fleet have none.
 - The official SDK (`@voiceos/integration-sdk`) was not on npm when this was written, so
   `verify.ts` is hand-written. It checks the documented manifest rules, not the SDK's validator.
+
+## Install (VoiceOS 0.1.43)
+
+1. On the main computer, start Conduit and note `CONDUIT_API_KEY` in `conduit/.env`.
+2. `cd conduit/voiceos && bun install && bun verify.ts` (should end with "All checks passed").
+3. In VoiceOS, add a local integration and point it at this `voiceos/` folder (it reads `voiceos.integration.json`, runs `bun server.ts`).
+4. In the integration's settings, paste the API key; keep `CONDUIT_URL` at `http://localhost:8080` on the main computer, or paste the `https://….trycloudflare.com` tunnel address elsewhere.
+5. Say "Conduit, what's my fleet doing?" and then "Tell Young to build a landing page".
+
+## Validator check (2026-11-28)
+
+Read from VoiceOS 0.1.43's own zod `manifestSchema` in `app.asar` (out/main/main.js):
+
+- network permission `domains` is `z.array(z.string().min(1))`: any non-empty string, so `localhost`, `127.0.0.1` and `*.trycloudflare.com` pass (bundled integrations use the same `*.host` wildcard form).
+- tool names must match `/^[a-z][a-z0-9_]*$/` ("tool name must be snake_case starting with a letter"); `id` reverse-DNS; `version` semver; `summary` ≤140 chars; preference `name` must be an identifier, `type` one of text / password / boolean / … / number.
+- `execution.mode` is `"sync"` or `"background"`. VoiceOS's scaffold guide: work longer than 20 s declares `"execution": {"mode": "background"}` plus the `background` permission.
+
+Change made: `send_file` waits up to 65 s for delivery, so it is now `execution.mode: "background"` (estimatedDurationMs 30000) and the manifest declares `{"kind": "background"}`.
+
+Live test against a real Conduit server (port 8098, four fake workers): `bun verify.ts`'s live mode passed for `list_fleet` and `get_task` (text + 1-3 glance blocks). `send_task`, `send_file` and `cancel_task` were not exercised live in that run.

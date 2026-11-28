@@ -6,7 +6,7 @@ import { FilesPanel } from "./components/Files";
 import { Fleet } from "./components/Fleet";
 import { Pair } from "./components/Pair";
 import { TaskFeed } from "./components/Tasks";
-import { RealBackend } from "./lib/api";
+import { ApiError, RealBackend } from "./lib/api";
 import type { Backend, Conn } from "./lib/api";
 import { MockBackend } from "./lib/mock";
 import { speak, speechSynthesisSupported, stopSpeaking, unlockSpeech } from "./lib/speech";
@@ -82,6 +82,16 @@ function Console({ backend, onSignOut }: { backend: Backend; onSignOut(message?:
   const [attached, setAttached] = useState<FileRef[]>([]);
   const [clarify, setClarify] = useState<Extract<CommandResult, { kind: "clarify" }> | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [resetStep, setResetStep] = useState<null | "confirm" | "force" | "busy">(null);
+  const [resetMsg, setResetMsg] = useState("");
+  const [a2hs, setA2hs] = useState(() => {
+    const ua = navigator.userAgent;
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    return ios && safari && !standalone && !loadFlag(STORE.a2hsDismissed, false);
+  });
   const toastSeq = useRef(0);
   const spoken = useRef(new Set<string>());
   const speakRef = useRef(speakOn);
@@ -155,6 +165,26 @@ function Console({ backend, onSignOut }: { backend: Backend; onSignOut(message?:
       ingest({ type: "task.updated", data: await backend.cancel(id) });
     } catch (e) {
       toast(errText(e), "bad");
+    }
+  };
+
+  const runReset = async (force: boolean) => {
+    setResetStep("busy");
+    try {
+      await backend.reset(force);
+      setResetStep(null);
+      setResetMsg("");
+      setAttached([]);
+      toast("Demo state reset.", "ok");
+      void conduit.refetch();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && !force) {
+        setResetMsg(errText(e));
+        setResetStep("force");
+      } else {
+        setResetMsg(errText(e));
+        setResetStep("confirm");
+      }
     }
   };
 
@@ -251,6 +281,38 @@ function Console({ backend, onSignOut }: { backend: Backend; onSignOut(message?:
             Sign out
           </button>
         )}
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            aria-label="More options"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-mute"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" fill="currentColor" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+              <circle cx="19" cy="12" r="2" fill="currentColor" />
+            </svg>
+          </button>
+          {menuOpen && (
+            <div role="menu" className="absolute right-0 top-12 z-50 w-48 rounded-xl border border-line bg-deck p-1 shadow-lg">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setResetMsg("");
+                  setResetStep("confirm");
+                }}
+                className="h-11 w-full rounded-lg px-3 text-left text-sm text-fg hover:bg-panel"
+              >
+                Reset demo…
+              </button>
+            </div>
+          )}
+        </div>
       </header>
 
       <p className="mx-auto max-w-6xl px-3 pt-1 text-xs text-mute sm:hidden">Your computers keep working while you walk.</p>
@@ -277,6 +339,24 @@ function Console({ backend, onSignOut }: { backend: Backend; onSignOut(message?:
       </nav>
 
       <main className="mx-auto max-w-6xl px-3 pb-64 pt-3">
+        {a2hs && (
+          <div role="note" className="mb-3 flex items-start gap-2 rounded-xl border border-line bg-deck px-3 py-2 text-sm text-mute">
+            <p className="min-w-0 flex-1">
+              Add Conduit to your Home Screen: tap the Share button in Safari, then “Add to Home Screen”.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setA2hs(false);
+                saveFlag(STORE.a2hsDismissed, true);
+              }}
+              aria-label="Dismiss Home Screen hint"
+              className="h-11 w-11 shrink-0 rounded-lg text-mute"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         {!loaded && !backend.demo && (
           <p role="status" className="mb-3 rounded-xl border border-line bg-deck px-3 py-2 text-sm text-mute">
             {conn === "offline" || conn === "reconnecting"
@@ -356,6 +436,35 @@ function Console({ backend, onSignOut }: { backend: Backend; onSignOut(message?:
             <button type="button" onClick={() => setClarify(null)} className="mt-3 h-11 w-full rounded-xl border border-line text-sm text-mute">
               Cancel
             </button>
+          </div>
+        </div>
+      )}
+
+      {resetStep && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+          <div className="w-full max-w-md rounded-2xl border border-bad/60 bg-deck p-4">
+            <p id="reset-title" className="text-base font-semibold text-fg">
+              {resetStep === "force" ? "Tasks are still running" : "Reset the demo?"}
+            </p>
+            <p className="mt-2 text-sm text-mute">
+              {resetStep === "force"
+                ? "Force reset stops tracking the running tasks and clears everything."
+                : "This clears all tasks, files and queues on the main computer."}
+            </p>
+            {resetMsg && <p className="mt-2 text-sm text-bad" role="alert">{resetMsg}</p>}
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => setResetStep(null)} className="h-11 flex-1 rounded-xl border border-line text-sm text-mute">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={resetStep === "busy"}
+                onClick={() => void runReset(resetStep === "force")}
+                className="h-11 flex-1 rounded-xl border border-bad/60 text-sm font-medium text-bad disabled:opacity-50"
+              >
+                {resetStep === "busy" ? "Resetting…" : resetStep === "force" ? "Force reset" : "Reset"}
+              </button>
+            </div>
           </div>
         </div>
       )}

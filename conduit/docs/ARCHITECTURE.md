@@ -51,7 +51,7 @@ flow back to the workers over the sockets they opened.
 | Router | `server/src/router.ts` | Picks a free machine per `shared/fleet.ts`, writes the `reason` |
 | Contract | `shared/types.ts`, `shared/limits.ts`, `docs/API.md` | Types and limits shared by server, web and docs |
 | Web app | `web/` | React + Vite. Pairing with the key, fleet view, task feed, push-to-talk, speech output, `/?demo=1` |
-| Other UIs | `../web-randeep/`, `../YOUNG-UI/` | Teammates' iterations on the same API. The MC serves one of them instead of `web/` with `CONDUIT_WEB_DIR` |
+| Other UIs | `../web-randeep/`, `../YOUNG-UI/` | Randeep's UI is the team's choice: the MC serves its build, with `web/` as the fallback. Young's runs through its dev proxy. `CONDUIT_WEB_DIR` overrides |
 | voiceOS | `voiceos/` | MCP server over stdio: `send_task`, `list_fleet`, `get_task`, `cancel_task`, `send_file` |
 | Worker | `worker/worker.js` | One file, no npm packages. Runs Claude Code or an allowlisted command in `~/conduit-workspace` |
 | Launchers | `scripts/` | `mc` (server + tunnel + keep awake), `fleet` (5 fake workers), `secrets`, `packages` |

@@ -1,84 +1,57 @@
 # Remaining work, in 3 parts
 
-State when this was written: the server, worker, web app and voiceOS folder exist and work end to end on one Mac
-with five **fake** workers (routing, queueing, cancel, output-file upload, "send Young's report to Arnav",
-auth, upload filters). The server type-checks and the web build passes. See the README for how to run it.
+## Done and verified (on Aarav B's Mac)
 
-Rules for everyone: the contract is [shared/types.ts](../shared/types.ts) and [docs/API.md](API.md). If you change it,
-change every caller and the docs in the same commit. Never commit `.env` or any token. Work in your own folders
-(listed per part) to avoid merge conflicts, and pull before you push.
+- Server, worker, web app, voiceOS integration, sample project, worker packages, docs.
+- Teammates' Part 1 run (Linux, local MC): `--doctor` passes, a real task streams logs and returns an outbox file,
+  a task needing a shell shows as failed, cancel kills Claude Code, and the agent no longer reports BLOCKED on
+  "Ask Randeep to …" (the prompt says names only did the routing).
+- `npm test`: 104 tests pass: the Part 2 suite from PR #1 (auth, files, tasks, unit, the real `worker.js` in fake
+  mode) plus `api.test.ts` and `silent.test.ts` (routing, names, queue, auth failures, limits, lifecycle, cancel,
+  disconnect, silent worker, files, traversal, cross-node access, delivery, file commands). Type-check and builds pass.
+- All three UIs (`web-randeep`, `web/`, `YOUNG-UI`) driven in a browser against a real MC with fake workers, at
+  desktop and phone size: key, routing, spoken summary, file send, cancel freeing the laptop, Reset demo
+  (`web-randeep`), no sideways scrolling, no console errors.
+- Through the real Cloudflare tunnel: health and auth, four workers connected over the tunnel, upload/download
+  byte-identical, delivery confirmed by hash, the demo routing flow, "send Young's landing page to Arnav".
+- One real Claude Code task on the MC: it read the README, wrote `summary.md` to the outbox, the file came back,
+  `CONDUIT_STATUS: DONE`.
+- Worker paths tested live: input files with hash check, delivery without overwrite (`name (1).ext`), git status/log,
+  cancel kills the whole process tree, timeout, npm test disabled by default, reconnect after a server restart.
+- voiceOS: all five tools driven over real MCP against the real server (tasks carry `source: "voice"`, ambiguous file
+  asks which one, cancel works). `bun verify.ts` passes.
+- Fresh security review done; the important findings are fixed (lockout no longer blocks correct keys, stuck node
+  after reset, storage race, trailing-dot secret names, last status line wins, outbox symlink/hardlink, loopback bind,
+  WebSocket CSP).
 
----
-
-## Part 1: Real machines, tunnel, onboarding  (folders: `scripts/`, `worker/`, `sample-project/`, `docs/TEAM_SETUP.md`)
-
-**Status (2026-11-28):** items 4, 5 and 6 are done. Items 1 to 3 were tested on Linux against a local MC
-(no tunnel): `--doctor` passes, a real Claude Code task streams logs and returns an outbox file, a task that needs
-a shell shows as failed, cancel kills the Claude Code process, and "fix the young-user bug" goes to the named laptop
-and makes `npm test` pass. Found and fixed: the agent took "Ask Randeep to …" literally and reported BLOCKED;
-the worker prompt now says names only did the routing. `npm run mc` now checks setup first, explains a busy port
-and a missing `cloudflared`, verifies the tunnel answers, and restarts the tunnel instead of stopping the server.
-**Still to do on the real machines:** the real tunnel on the Mac, each laptop's `--doctor`, and the Windows
-PowerShell checks (cancel kills the tree, disk usage). Follow [TEAM_SETUP.md](TEAM_SETUP.md) section 4.
-
-1. On the MC: stop any old server on port 8080, then `npm run setup && npm run build && npm run mc`.
-   Confirm the `https://….trycloudflare.com` address prints, the web app loads through it, live updates
-   arrive, and a file upload + download works through the tunnel. (`scripts/mc.mjs` is written but untested.)
-2. Each teammate: copy `worker/`, make `worker/.env` with `CONDUIT_NODE_ID` + `CONDUIT_WORKER_TOKEN`
-   (sent privately by Aarav B), run `node worker.js --mc <address> --doctor`, then without `--doctor`.
-   Test on **Windows PowerShell** at least once (cancel must kill the process tree; disk usage must work).
-3. Run one **real** Claude Code task on a worker (not `--fake`) in the sample project. Check: logs stream,
-   a file put in `outbox/<taskId>/` comes back, a blocked/denied task shows as failed, not done.
-4. Write `scripts/make-packages.mjs` (referenced by `npm run packages`, missing): one zip per node with
-   `worker.js`, `worker/package.json`, a short guide and a `.env` holding only that node's two lines, into
-   `packages/` (gitignored).
-5. Fill `sample-project/` (no secrets): README, `utils.js`, a few TODOs, an `auth.js` module, tests, and a
-   script that copies it into `~/conduit-workspace/sample-project` **without overwriting** anything.
-6. Write `docs/TEAM_SETUP.md`: exact macOS Terminal and Windows PowerShell steps, and how to change `--mc`
-   when the tunnel address changes.
-
-## Part 2: Automated tests and security review  (folders: `server/test/`, small fixes in `server/src/`)
-
-**Status (2026-11-28): done** (PR #1, merged). 89 tests pass with `npm test`; a teardown hang in `worker.test.ts`
-on Linux was fixed afterwards. `npm run dev` exists.
-
-1. Add `server/test/*.test.ts` (run with `npm test`, uses `node:test` via tsx). Start the app with
-   `createConduit(cfg)` from `server/src/app.ts` on a random port with throwaway secrets. Cover:
-   routing and spill order, name matching ("fix the young-user bug" is not Young, bare "Aarav" pins nothing),
-   queue order (oldest first, a blocked pinned task doesn't block others), classifier keyword fallback,
-   every auth failure (no key, wrong key, wrong worker token, worker claiming another node's ID, second
-   connection with a live ID, used/expired WS ticket), input limits, worker lifecycle, cancel (node stays busy
-   until the worker confirms), disconnect (task fails, not rerun), timeout, file hash integrity, path traversal
-   and blocked names, and cross-node file access (`/worker/files/:id` refused for a file not assigned to that node).
-2. Add `scripts/dev.mjs` (referenced by `npm run dev`, missing): server in watch mode + `vite` on 5173.
-3. Do a security + API-contract review of `server/src/app.ts`, `worker/worker.js` and `voiceos/server.ts`
-   against the README's Safety section. Fix real problems; never weaken a test to make it pass.
-
-## Part 3: voiceOS, phone, demo  (folders: `voiceos/`, `web/`, `docs/`)
-
-**Status (2026-11-28):** item 4 is done. `web-randeep` has a Reset demo button; `web/` does not yet (item 3).
-All three UIs (`web/`, `web-randeep/`, `YOUNG-UI/`) were tested in a browser against a real MC with fake workers,
-at desktop and phone size: key, routing, spoken results, file send, cancel, no sideways scrolling, no console errors.
-Still to do: items 1, 2 and 5 need the real Mac, voiceOS and phones.
-
-1. voiceOS (required by the hackathon): `cd voiceos && bun install && bun verify.ts`, then VoiceOS →
-   Settings → Agent Mode → Integrations → Install from folder → `voiceos/`. Paste `CONDUIT_API_KEY` in the setup
-   card. Try "Ask Conduit to summarize the README", "What's the fleet doing?", "Send Young's report to Arnav".
-   If install rejects `localhost` in `permissions.domains`, remove those entries and Reload.
-   Don't claim it works from the phone: the docs only describe the Mac.
-2. Phone: open the tunnel address on an iPhone and an Android phone. Pair with the key, test push-to-talk,
-   spoken results, reconnect after the phone sleeps, and "Add to Home Screen" (speech recognition may not work
-   in the installed iPhone app; the text box must still work).
-3. Add a "Reset demo" button in the web app that calls `POST /api/demo/reset` (API exists, no UI yet).
-4. **Done:** [DECISIONS.md](../DECISIONS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DEMO.md](DEMO.md). Was: write `DECISIONS.md`, `docs/ARCHITECTURE.md` (with a Mermaid diagram: phone/voiceOS → MC → tunnel →
-   workers, files through the MC) and `docs/DEMO.md` (2-minute script from the brief + recovery steps:
-   if the network fails, `npm run fleet` on the MC or open `/?demo=1`).
-5. Rehearse the demo twice end to end.
+**Important:** the MC currently runs four *fake* workers for sub1–sub4 so the phone demo works. Before a teammate
+connects their real laptop, stop them on the MC: `pkill -f scripts/fleet.mjs` (otherwise the real worker gets
+"4002 already connected").
 
 ---
 
-## Already known
+## Part 1: Young + Arnav: real laptops  (folder: `worker/`)
 
-- `npm run fleet` starts five local fake workers against the MC (use as the network-failure backup).
-- Tasks, files and queues live in memory; restarting the server clears them.
-- Without `ANTHROPIC_API_KEY` the classifier uses keywords and summaries use the first line of output.
+1. Get your package from Aarav B privately (`packages/conduit-worker-<id>.zip`); unzip; follow its README
+   (macOS or Windows PowerShell). `node worker.js --doctor` must be all PASS, then `node worker.js`.
+2. At least one of you on **Windows**: run a real agent task, cancel one mid-run (the process tree must die),
+   and "check disk usage".
+3. Copy the sample project in (`node sample-project/install.mjs`) and run "Write unit tests for the utils file" for real.
+4. If the tunnel address changes: `node worker.js --mc <new address>`.
+
+## Part 2: Randeep + Aarav D: phone and demo  (folders: `web/`, `docs/DEMO.md`)
+
+1. Open the tunnel address on an iPhone and an Android phone, pair with the key, test push-to-talk, spoken results,
+   reconnect after the phone sleeps, Add to Home Screen (speech may not work in the installed iPhone app; typing must).
+2. Rehearse [DEMO.md](DEMO.md) twice end to end with the real laptops. Note anything that breaks.
+3. Small open web items: the ⋯ menu doesn't close on outside click; the 409 "Force reset" path is untested.
+
+## Part 3: Aarav B: voiceOS + MC  (folders: `voiceos/`, `server/`)
+
+1. VoiceOS → Settings → Agent Mode → Integrations → Install from folder → `voiceos/`. Paste `CONDUIT_API_KEY`
+   when asked. Say: "Ask Conduit what the fleet is doing", "Have Young build a landing page", "Send Young's landing
+   page to Arnav". Confirm the cards appear and `send_file` shows as a background job.
+2. Keep `npm run mc` running; after any restart, send the new address to the team.
+3. Remaining minor review items (optional): environment allowlist for agent processes (today only `CONDUIT_*` is
+   stripped, so other secrets in a worker's shell reach Claude Code), caps on pending deliveries and unauthenticated
+   worker sockets, unconfirmed-stop after 10 s releases the node.

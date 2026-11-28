@@ -6,8 +6,8 @@ Built for the xcantutor 2026 hackathon (a website that integrates voiceOS).
 
 | Folder | What it is |
 |---|---|
-| [`conduit/`](conduit/README.md) | **The product.** MC server, worker, voiceOS integration, the main web app, tests and docs |
-| [`web-randeep/`](web-randeep/) | Randeep's UI iteration. Same API; the MC can serve it instead of `conduit/web` |
+| [`conduit/`](conduit/README.md) | **The product.** MC server, worker, voiceOS integration, the original web app (fallback), tests and docs |
+| [`web-randeep/`](web-randeep/) | **The web app the MC serves** (Randeep's UI, the team's choice). `conduit/web` is the fallback |
 | [`YOUNG-UI/`](YOUNG-UI/README.md) | Young's UI iteration. Same API; runs against the MC through its dev proxy |
 | [`TEAM_PROMPT.md`](TEAM_PROMPT.md) | The shared brief to paste into AI tools |
 | [`HANDOFF-randeep.md`](HANDOFF-randeep.md) | Randeep's working notes for their frontend |
@@ -29,10 +29,10 @@ All three talk to the same MC (`npm start` in `conduit/`, port 8080) and ask onc
 
 | UI | Command | Address |
 |---|---|---|
-| `conduit/web` | served by the MC | http://localhost:8080 |
-| `web-randeep` | `cd web-randeep && npm install && VITE_API_URL=/ npm run dev` | http://localhost:5174/#/app |
+| `web-randeep` (built) | `npm run build` in `conduit/`; the MC serves it | http://localhost:8080/#/app |
+| `web-randeep` (dev) | `cd web-randeep && npm install && VITE_API_URL=/ npm run dev` | http://localhost:5174/#/app |
+| `conduit/web` | `npm --prefix conduit/web run dev` | http://localhost:5173 |
 | `YOUNG-UI` | `cd YOUNG-UI && npm install && npm run dev:live` | http://localhost:5175/#/app |
 
-Without `VITE_API_URL` (or with `npm run dev` in `YOUNG-UI`) the two iterations run on built-in sample data.
-To serve another UI from the MC for the demo: `npm run build` in its folder, then in `conduit/`
-`CONDUIT_WEB_DIR=../web-randeep/dist npm run mc`.
+In dev, without `VITE_API_URL` (or with `npm run dev` in `YOUNG-UI`) the iterations run on built-in sample data.
+`CONDUIT_WEB_DIR=web/dist npm run mc` in `conduit/` makes the MC serve `conduit/web` instead.

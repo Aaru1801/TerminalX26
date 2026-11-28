@@ -17,10 +17,12 @@ const missing = [];
 if (!fs.existsSync(path.join(root, ".env"))) missing.push(".env is missing: run `npm run setup`");
 const tsx = path.join(root, "server/node_modules/.bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
 if (!fs.existsSync(tsx)) missing.push("server packages are not installed: run `npm run setup`");
-// CONDUIT_WEB_DIR serves another UI build instead, e.g. ../web-randeep/dist (relative to conduit/).
-const webDir = path.resolve(root, process.env.CONDUIT_WEB_DIR || "web/dist");
-if (!fs.existsSync(path.join(webDir, "index.html")))
-  missing.push(process.env.CONDUIT_WEB_DIR ? `no build in ${webDir}: run \`npm run build\` in that UI's folder` : "the web app is not built: run `npm run build`");
+// The same choice as server/src/config.ts: CONDUIT_WEB_DIR (relative to conduit/), else Randeep's UI, else web/.
+const webDirs = process.env.CONDUIT_WEB_DIR
+  ? [path.resolve(root, process.env.CONDUIT_WEB_DIR)]
+  : [path.join(root, "..", "web-randeep", "dist"), path.join(root, "web", "dist")];
+if (!webDirs.some((d) => fs.existsSync(path.join(d, "index.html"))))
+  missing.push(process.env.CONDUIT_WEB_DIR ? `no build in ${webDirs[0]}: run \`npm run build\` in that UI's folder` : "the web app is not built: run `npm run build`");
 if (missing.length) {
   console.error(`Cannot start yet:\n  - ${missing.join("\n  - ")}`);
   process.exit(1);
@@ -97,7 +99,7 @@ let current = null;
 let restarts = 0;
 function startTunnel() {
   let shown = false;
-  run("cloudflared", ["tunnel", "--no-autoupdate", "--url", `http://localhost:${port}`], "tunnel", {
+  run("cloudflared", ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`], "tunnel", {
     onLine: (l) => {
       const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(l);
       if (m && !shown) {

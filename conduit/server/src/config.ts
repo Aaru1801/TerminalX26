@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NODE_IDS } from "../../shared/fleet.js";
@@ -59,12 +60,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const storageMb = Number(env.CONDUIT_MAX_STORAGE_MB);
   return {
     port: Number(env.PORT) || 8080,
-    host: env.HOST || "0.0.0.0",
+    // Loopback by default: the tunnel and local workers need nothing more. HOST=0.0.0.0 opens it to the LAN (plain HTTP).
+    host: env.HOST || "127.0.0.1",
     apiKey,
     workerTokens,
     // Relative paths are relative to conduit/ (where .env lives), however the server was started.
     dataDir: path.resolve(ROOT, env.CONDUIT_DATA_DIR || path.join(".data", "files")),
-    webDir: path.resolve(ROOT, env.CONDUIT_WEB_DIR || path.join("web", "dist")),
+    // The team chose Randeep's UI (../web-randeep). The original conduit/web is the fallback.
+    webDir: env.CONDUIT_WEB_DIR
+      ? path.resolve(ROOT, env.CONDUIT_WEB_DIR)
+      : [path.join(ROOT, "..", "web-randeep", "dist"), path.join(ROOT, "web", "dist")].find((d) => existsSync(path.join(d, "index.html"))) ??
+        path.join(ROOT, "web", "dist"),
     allowedOrigins: (env.CONDUIT_ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean),
     maxStorageBytes: storageMb > 0 ? storageMb * 1024 * 1024 : LIMITS.storageBytes,
     anthropicApiKey: env.ANTHROPIC_API_KEY || null,

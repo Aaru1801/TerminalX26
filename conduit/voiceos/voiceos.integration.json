@@ -6,11 +6,33 @@
   "summary": "Send tasks to your fleet of laptops by voice, check on them, and move files between machines.",
   "description": "Conduit is a voice-controlled control room for a small fleet of computers. Say a task: the main computer sizes it, picks a teammate's laptop and sends it there.\n\nThis integration talks to the Conduit server running on this Mac (or its tunnel address). It needs the Conduit API key, which stays in VoiceOS and is never written into this folder.",
   "icon": "icon.svg",
-  "categories": ["Developer Tools", "Productivity"],
-  "publisher": { "id": "conduit-team", "name": "Conduit team" },
-  "runtime": { "kind": "local-mcp", "command": "bun", "args": ["server.ts"] },
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "publisher": {
+    "id": "conduit-team",
+    "name": "Conduit team"
+  },
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": [
+      "server.ts"
+    ]
+  },
   "permissions": [
-    { "kind": "network", "domains": ["localhost", "127.0.0.1", "*.trycloudflare.com"] }
+    {
+      "kind": "network",
+      "domains": [
+        "localhost",
+        "127.0.0.1",
+        "*.trycloudflare.com"
+      ]
+    },
+    {
+      "kind": "background"
+    }
   ],
   "preferences": [
     {
@@ -30,7 +52,14 @@
     }
   ],
   "asr": {
-    "vocabulary": ["Conduit", "Young", "Arnav", "Randeep", "Aarav B", "Aarav D"]
+    "vocabulary": [
+      "Conduit",
+      "Young",
+      "Arnav",
+      "Randeep",
+      "Aarav B",
+      "Aarav D"
+    ]
   },
   "tools": [
     {
@@ -50,11 +79,17 @@
           },
           "size": {
             "type": "string",
-            "enum": ["BT", "MT", "ST"],
+            "enum": [
+              "BT",
+              "MT",
+              "ST"
+            ],
             "description": "Optional size override. BT = big, multi-step or heavy. MT = one focused job. ST = quick and light. Omit to let Conduit classify the task."
           }
         },
-        "required": ["task"]
+        "required": [
+          "task"
+        ]
       },
       "confirmation": {
         "schemaVersion": 1,
@@ -62,16 +97,40 @@
           "type": "card",
           "title": "Send task to Conduit",
           "children": [
-            { "type": "textField", "bind": "{{task}}", "label": "Task", "multiline": true, "required": true },
-            { "type": "textField", "bind": "{{machine}}", "label": "Machine", "placeholder": "Auto: Conduit picks one" },
-            { "type": "text", "text": "Size override: {{size}}", "variant": "caption", "color": "muted", "visibleIf": "{{size}}" }
+            {
+              "type": "textField",
+              "bind": "{{task}}",
+              "label": "Task",
+              "multiline": true,
+              "required": true
+            },
+            {
+              "type": "textField",
+              "bind": "{{machine}}",
+              "label": "Machine",
+              "placeholder": "Auto: Conduit picks one"
+            },
+            {
+              "type": "text",
+              "text": "Size override: {{size}}",
+              "variant": "caption",
+              "color": "muted",
+              "visibleIf": "{{size}}"
+            }
           ],
           "footer": [
             {
               "type": "actions",
               "items": [
-                { "label": "Cancel", "role": "cancel" },
-                { "label": "Send task", "role": "confirm", "color": "accent" }
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Send task",
+                  "role": "confirm",
+                  "color": "accent"
+                }
               ]
             }
           ]
@@ -82,7 +141,10 @@
       "name": "list_fleet",
       "title": "Fleet status",
       "description": "List the Conduit fleet: every machine with its status (idle, busy or offline), CPU, RAM and the task it is running. Use when the user asks who is online, what the fleet or the laptops are doing, whether a teammate's machine is free or busy, or for the fleet status.",
-      "inputSchema": { "type": "object", "properties": {} }
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
     },
     {
       "name": "get_task",
@@ -117,15 +179,30 @@
           "type": "card",
           "title": "Cancel Conduit task",
           "children": [
-            { "type": "text", "text": "Stops the task and kills its process on the laptop. Work in progress is lost." },
-            { "type": "textField", "bind": "{{taskId}}", "label": "Task id", "placeholder": "Most recent queued or running task" }
+            {
+              "type": "text",
+              "text": "Stops the task and kills its process on the laptop. Work in progress is lost."
+            },
+            {
+              "type": "textField",
+              "bind": "{{taskId}}",
+              "label": "Task id",
+              "placeholder": "Most recent queued or running task"
+            }
           ],
           "footer": [
             {
               "type": "actions",
               "items": [
-                { "label": "Keep it running", "role": "cancel" },
-                { "label": "Cancel task", "role": "confirm", "color": "danger" }
+                {
+                  "label": "Keep it running",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Cancel task",
+                  "role": "confirm",
+                  "color": "danger"
+                }
               ]
             }
           ]
@@ -152,7 +229,10 @@
             "description": "Exact file id, only after an earlier call answered with candidates and the user chose one."
           }
         },
-        "required": ["file", "machine"]
+        "required": [
+          "file",
+          "machine"
+        ]
       },
       "confirmation": {
         "schemaVersion": 1,
@@ -160,20 +240,46 @@
           "type": "card",
           "title": "Send file through Conduit",
           "children": [
-            { "type": "textField", "bind": "{{file}}", "label": "File", "required": true },
-            { "type": "textField", "bind": "{{machine}}", "label": "To", "required": true },
-            { "type": "text", "text": "It is saved into that laptop's Conduit inbox. Nothing there is overwritten.", "variant": "caption", "color": "muted" }
+            {
+              "type": "textField",
+              "bind": "{{file}}",
+              "label": "File",
+              "required": true
+            },
+            {
+              "type": "textField",
+              "bind": "{{machine}}",
+              "label": "To",
+              "required": true
+            },
+            {
+              "type": "text",
+              "text": "It is saved into that laptop's Conduit inbox. Nothing there is overwritten.",
+              "variant": "caption",
+              "color": "muted"
+            }
           ],
           "footer": [
             {
               "type": "actions",
               "items": [
-                { "label": "Cancel", "role": "cancel" },
-                { "label": "Send file", "role": "confirm", "color": "accent" }
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Send file",
+                  "role": "confirm",
+                  "color": "accent"
+                }
               ]
             }
           ]
         }
+      },
+      "execution": {
+        "mode": "background",
+        "estimatedDurationMs": 30000
       }
     }
   ]

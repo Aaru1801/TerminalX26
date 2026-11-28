@@ -37,7 +37,7 @@ npm run dev:live
 The MC only accepts its own origin for the live socket, so a full URL to the MC in `VITE_API_URL` works only if
 the MC lists this page's origin in `CONDUIT_ALLOWED_ORIGINS`. Simpler: use the proxy, or have the MC serve the build: `npm run build`, then on the MC
 `CONDUIT_WEB_DIR=../YOUNG-UI/dist npm run mc`. When the MC serves it, its security policy blocks the
-picsum.photos images (Google Fonts are allowed), so bundle the photos first if this becomes the team's UI.
+picsum.photos images and Google Fonts, so bundle both first if this becomes the team's UI.
 
 Typed or spoken sentences go to the MC's `/api/commands`, so "send Young's report to Arnav" works here too.
 

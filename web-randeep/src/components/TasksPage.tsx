@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, Download, X } from 'lucide-react';
+import { downloadFile } from '../conduit/live';
 import type { Node, NodeId, Task } from '../conduit/types';
 import { TaskRowCells } from './Overview';
 import { ResetDemo } from './ResetDemo';
@@ -21,10 +22,28 @@ function Detail({ task, onCancel }: { task: Task; onCancel: (id: string) => void
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [task.logs.length]);
   const open = task.status === 'queued' || task.status === 'running';
+  const [fileErr, setFileErr] = useState('');
+  const files = task.outputFiles ?? [];
   return (
     <div className="t-detail">
       <p><span className="label">Why this machine</span>{task.reason || 'Not placed yet.'}</p>
       {task.result && <p><span className="label">Result</span>{task.result}</p>}
+      {files.length > 0 && (
+        <div>
+          <span className="label">Files</span>
+          {files.map((f) => (
+            <Button
+              key={f.id}
+              size="sm"
+              aria-label={`Download ${f.name}`}
+              onClick={() => downloadFile(f.id, f.name).then(() => setFileErr(''), (e: Error) => setFileErr(e.message))}
+            >
+              <Download size={14} aria-hidden /> {f.name}
+            </Button>
+          ))}
+          {fileErr && <p role="alert">{fileErr}</p>}
+        </div>
+      )}
       {task.logs.length > 0 && (
         <pre className="log mono" ref={log}>{task.logs.join('\n')}</pre>
       )}

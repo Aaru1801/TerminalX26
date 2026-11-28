@@ -23,8 +23,8 @@ actually prints.
    ```
 
 6. Have the fallbacks ready: a terminal open in `conduit/` on the MC, and a browser tab with `/?demo=1`.
-7. If the team picked Randeep's UI, build it once (`npm run build` in `web-randeep/` with `VITE_API_URL=/`) and start the
-   MC with `CONDUIT_WEB_DIR=../web-randeep/dist npm run mc`. Its two-tap **Reset demo** button replaces the curl in step 5.
+7. The MC serves Randeep's UI (`npm run build` in `conduit/` builds it). Its two-tap **Reset demo** button on the
+   Tasks page does the same as the curl in step 5.
 
 ## The script
 

@@ -7,6 +7,7 @@ export const STORE = {
   speak: "conduit.speak",
   autoSend: "conduit.autosend",
   paired: "conduit.everPaired",
+  a2hsDismissed: "conduit.a2hsDismissed",
 } as const;
 
 export function loadFlag(name: string, fallback: boolean): boolean {

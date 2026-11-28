@@ -53,12 +53,17 @@ describe("API key", () => {
     assert.equal(r.json.length, 5);
   });
 
-  it("rate limits after 10 failures, even with the right key, and says when to retry", async () => {
+  it("rate limits after 10 failures and says when to retry, but always lets the right key in", async () => {
     const ip = freshIp();
     for (let i = 0; i < 10; i++) assert.equal((await h.api("GET", "/api/nodes", { key: "nope", headers: { "cf-connecting-ip": ip } })).status, 401);
-    const blocked = await h.api("GET", "/api/nodes", { headers: { "cf-connecting-ip": ip } });
-    assert.equal(blocked.status, 429);
-    assert.ok(Number(blocked.headers.get("retry-after")) > 0);
+    for (const key of ["nope", null]) {
+      const blocked = await h.api("GET", "/api/nodes", { key, headers: { "cf-connecting-ip": ip } });
+      assert.equal(blocked.status, 429);
+      assert.ok(Number(blocked.headers.get("retry-after")) > 0);
+    }
+    // The right key still works from the blocked address: many people share one venue IP, so one person's
+    // typos must not lock out everyone else.
+    assert.equal((await h.api("GET", "/api/nodes", { headers: { "cf-connecting-ip": ip } })).status, 200);
     // Another caller is unaffected.
     assert.equal((await h.api("GET", "/api/nodes", { headers: { "cf-connecting-ip": freshIp() } })).status, 200);
   });
@@ -136,13 +141,15 @@ describe("worker socket", () => {
     assert.equal(code, WORKER_CLOSE.rejected);
   });
 
-  it("rate limits repeated bad hellos from one address", async () => {
+  it("rate limits repeated bad hellos from one address, but not the right token", async () => {
     const ip = freshIp();
     for (let i = 0; i < 10; i++) await (await h.worker("sub4", { token: "y".repeat(32), ip })).closed;
-    // The right token is refused too while the address is blocked.
+    const bad = await (await h.worker("sub4", { token: "y".repeat(32), ip })).closed;
+    assert.equal(bad.code, WORKER_CLOSE.rejected);
+    assert.equal(bad.reason, "rate limited");
+    // The right token still connects from that address: laptops on the same network can't lock each other out.
     const w = await h.worker("sub4", { ip });
-    assert.equal(w.welcomed, false);
-    assert.equal((await w.closed).code, WORKER_CLOSE.rejected);
+    assert.equal(w.welcomed, true);
   });
 });
 

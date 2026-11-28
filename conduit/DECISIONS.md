@@ -147,16 +147,17 @@ never falls back to fake data silently, so nobody presents fake results as real.
 
 ### 18. Every UI speaks the same API, and only from the MC's origin
 
-The team built three UIs: `conduit/web` (served by default), `web-randeep/` and `YOUNG-UI/`. All three use the
-contract in `shared/types.ts`: the key header, a single-use socket ticket, `/api/commands` for anything the user
+The team built three UIs: `web-randeep/` (the team's choice, served by the MC by default), `conduit/web` (the
+fallback) and `YOUNG-UI/`. All three use the contract in `shared/types.ts`: the key header, a single-use socket ticket, `/api/commands` for anything the user
 says, and speaking on `task.done` / `task.failed`. A browser socket is accepted only from the MC's own origin (or one
 in `CONDUIT_ALLOWED_ORIGINS`), so a UI runs either served by the MC (`CONDUIT_WEB_DIR`) or through Vite's dev proxy.
 
 - UIs never call a protected route before the user has entered the key. The MC counts every refused request as a
-  failed login and locks that address out for up to 5 minutes after 10, so a key-less probe on each page load
-  would lock a phone out of its own MC.
-- The MC's Content-Security-Policy allows Google Fonts (stylesheets and fonts only), because both teammate UIs load
-  their fonts from it. Scripts, connections and images stay on the MC's origin, so inline scripts are moved into files.
+  failed login, and after 10 it answers 429 to that address for up to 5 minutes (the right key always passes, since
+  many people share one venue IP). A key-less probe on each page load would put a phone there for no reason.
+- The MC's Content-Security-Policy keeps scripts, fonts, images and sockets on its own host. So Randeep's UI
+  self-hosts its fonts and keeps its theme script in a file. `YOUNG-UI` loads Google Fonts and picsum.photos images,
+  so it runs through its dev proxy rather than from the MC.
 
 ## Operations
 

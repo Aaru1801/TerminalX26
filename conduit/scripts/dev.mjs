@@ -1,48 +1,50 @@
 #!/usr/bin/env node
-// Development: the server in watch mode plus Vite on http://localhost:5173 (which proxies /api, /ws, /worker
-// to the server). Ctrl+C stops both. Uses PORT from .env, so the proxy always points at the right server.
-//   npm run dev
+// Local development: the MC server (tsx watch) and the web app (vite on 5173, proxying to 8080).
+// Output is prefixed per process. Ctrl+C stops both.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-try { process.loadEnvFile(path.join(root, ".env")); } catch {}
-const port = process.env.PORT || "8080";
-const WIN = process.platform === "win32";
+const win = process.platform === "win32";
+const tsx = path.join(root, "server", "node_modules", ".bin", win ? "tsx.cmd" : "tsx");
 
-for (const dir of ["server", "web"])
-  if (!existsSync(path.join(root, dir, "node_modules"))) {
-    console.error(`${dir}/node_modules is missing. Run "npm run setup" first.`);
-    process.exit(1);
-  }
+const procs = [
+  { name: "server", color: 36, cmd: tsx, args: ["watch", path.join("server", "src", "index.ts")] },
+  { name: "web   ", color: 35, cmd: win ? "npm.cmd" : "npm", args: ["run", "dev", "--prefix", "web"] },
+];
 
 let stopping = false;
-const kids = [];
-function run(tag, cwd, args, env = {}) {
-  // npm is npm.cmd on Windows, which needs a shell. The arguments are fixed strings, never user input.
-  const p = spawn(WIN ? "npm.cmd" : "npm", args, { cwd: path.join(root, cwd), env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], shell: WIN });
-  const out = (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => console.log(`[${tag}] ${l}`));
-  p.stdout.on("data", out);
-  p.stderr.on("data", out);
-  p.on("error", (e) => console.error(`[${tag}] could not start: ${e.message}`));
-  p.on("exit", (code) => { if (!stopping) { console.error(`[${tag}] exited (${code}). Stopping.`); stop(); } });
-  kids.push(p);
-}
+const children = procs.map(({ name, color, cmd, args }) => {
+  const tag = `\x1b[${color}m[${name}]\x1b[0m `;
+  const child = spawn(cmd, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"], shell: win });
+  for (const stream of [child.stdout, child.stderr]) {
+    let buf = "";
+    stream.on("data", (chunk) => {
+      buf += chunk;
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines) (stream === child.stderr ? process.stderr : process.stdout).write(tag + line + "\n");
+    });
+  }
+  child.on("error", (e) => console.error(tag + `could not start: ${e.message}`));
+  child.on("exit", (code, signal) => {
+    console.log(tag + `exited (${signal ?? code})`);
+    if (!stopping) stop(code ?? 1);
+  });
+  return child;
+});
 
-function stop() {
+function stop(code = 0) {
   if (stopping) return;
   stopping = true;
-  for (const k of kids) {
-    if (WIN && k.pid) spawn("taskkill", ["/pid", String(k.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => {});
-    else k.kill("SIGTERM");
-  }
-  setTimeout(() => process.exit(0), 1500).unref();
+  for (const c of children) if (c.exitCode === null) c.kill("SIGTERM");
+  setTimeout(() => {
+    for (const c of children) if (c.exitCode === null) c.kill("SIGKILL");
+    process.exit(code);
+  }, 2000).unref();
+  Promise.all(children.map((c) => (c.exitCode !== null ? null : new Promise((r) => c.on("exit", r))))).then(() => process.exit(code));
 }
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
 
-run("server", "server", ["run", "dev"]);
-run("web", "web", ["run", "dev", "--", "--port", "5173", "--strictPort"], { CONDUIT_DEV_API: process.env.CONDUIT_DEV_API || `http://localhost:${port}` });
-console.log(`Dev: server on :${port} (restarts on change), web app on http://localhost:5173. Ctrl+C stops both.`);
+process.on("SIGINT", () => stop(0));
+process.on("SIGTERM", () => stop(0));

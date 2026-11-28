@@ -64,12 +64,12 @@ Built in `conduit/worker/worker.js` (one file, no npm packages):
   - **Stable URL (optional, not wired into `npm run mc`):** a named tunnel on a domain in the team's Cloudflare account, e.g. `cloudflared tunnel create conduit`, then `cloudflared tunnel route dns conduit conduit.<our-domain>` and `cloudflared tunnel run --url http://localhost:8080 conduit`. The URL then stays the same all hackathon.
 - **Workers dial in to the MC** over `wss://<mc-url>/worker`, so only the MC's tunnel URL needs to be known. No port forwarding, no VPN, works from any network.
 - **Phone access:** just open the tunnel URL in the phone's browser. No app needed, and the same link works for judges.
-- The MC server listens on port 8080 (all interfaces by default; `HOST=127.0.0.1` in `conduit/.env` leaves the tunnel as the only way in).
+- The MC server listens on `127.0.0.1:8080` by default, so `cloudflared` on the same machine is the one way in from outside (`HOST=0.0.0.0` in `conduit/.env` opens it to the LAN, over plain HTTP).
 - **The URL is public**, so guard it:
   - Each laptop has its own worker token (`CONDUIT_WORKER_TOKEN_SUB1` … in the MC's `.env`). `npm run packages` makes one zip per laptop with only that laptop's token.
   - Dashboards, phones and voiceOS send the MC's `CONDUIT_API_KEY` (see §6), on the MC's own machine too. `npm run setup` generates every secret, and the MC refuses to start without them.
   - Secrets go out by private DM only. Never post the URL anywhere public. If there's time, put **Cloudflare Access** in front too.
-- The MC serves `conduit/web` by default. Set `CONDUIT_WEB_DIR` (relative to `conduit/`, e.g. `../web-randeep/dist`) to serve another frontend's build, so one Cloudflare URL gives both the site and the API.
+- The MC serves the team's chosen frontend, Randeep's UI (`web-randeep/dist`, built by `npm run build` in `conduit/`), with `conduit/web` as the fallback, so one Cloudflare URL gives both the site and the API. `CONDUIT_WEB_DIR` (relative to `conduit/`) overrides it.
 
 ## 5. Voice (voiceOS)
 
@@ -87,7 +87,7 @@ Vite's dev proxy, uses `/` (`VITE_API_URL=/`): the MC accepts browser WebSockets
 origins listed in `CONDUIT_ALLOWED_ORIGINS` in `conduit/.env`. All JSON.
 
 **Auth**
-- Every `/api` route except `/api/health` needs `X-Conduit-Key: <CONDUIT_API_KEY>` (or `Authorization: Bearer <key>`), on the MC's own machine too. A missing or wrong key gets 401. After 10 failures from one address the MC answers 429 for up to 5 minutes, so never call a protected route before the user has entered the key.
+- Every `/api` route except `/api/health` needs `X-Conduit-Key: <CONDUIT_API_KEY>` (or `Authorization: Bearer <key>`), on the MC's own machine too. A missing or wrong key gets 401. After 10 failures from one address the MC answers 429 to anything but the right key for up to 5 minutes, so never call a protected route before the user has entered the key.
 - Live events: `POST /api/ws-ticket` (with the key) returns `{ ticket, expiresInMs }`; connect to `/ws?ticket=<ticket>`. A ticket works once and expires after 30 s, so get a new one for every reconnect. The key never goes in a URL or a socket message.
 - Workers use their own per-laptop token in the `hello` message on `/worker`.
 
@@ -218,5 +218,5 @@ Lovable (frontend builds), Hetzner (optional: an always-on box for the MC if a l
 ## 12. Ground rules
 - The API contract is `conduit/shared/types.ts` + `conduit/docs/API.md`. Change them together with every caller, the tests and the docs.
 - Mock mode always. Nobody waits on anybody.
-- Commit small and often. The backend, worker, voiceOS integration and main web app live in `conduit/`. Frontend iterations live in their own folders: `web-randeep/`, `YOUNG-UI/`.
+- Commit small and often. The backend, worker and voiceOS integration live in `conduit/`. The web app the MC serves is `web-randeep/`; `conduit/web` and `YOUNG-UI/` are the other iterations.
 - No secrets in the repo (`.env` is gitignored). No arbitrary shell execution.

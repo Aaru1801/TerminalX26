@@ -1,5 +1,4 @@
-// Mirrors the Conduit contract: conduit/shared/types.ts and conduit/docs/API.md. Change it there first.
-// Only the fields this UI uses. fleet.reset and fleet.sync are made by live.ts and practice.ts, not sent by the MC.
+// The UI's view of the Conduit contract (conduit/shared/types.ts, conduit/docs/API.md).
 
 export type NodeId = 'mc' | 'sub1' | 'sub2' | 'sub3' | 'sub4';
 export type Size = 'BT' | 'MT' | 'ST';
@@ -35,6 +34,8 @@ export interface Task {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Files the task sent back (live MC only). */
+  outputFiles?: { id: string; name: string; sizeBytes: number }[];
 }
 
 export interface NewTask {
@@ -50,7 +51,7 @@ export type ConduitEvent =
   | { type: 'task.created' | 'task.updated' | 'task.done' | 'task.failed'; data: Task }
   | { type: 'task.log'; data: { taskId: string; line: string } }
   | { type: 'fleet.reset'; data: { nodes: Node[] } }
-  /** The whole state again, after the live socket (re)connects. */
+  /** The whole state again, made by live.ts each time the socket (re)connects. Not sent by the MC. */
   | { type: 'fleet.sync'; data: { nodes: Node[]; tasks: Task[] } };
 
 /** What every backend (practice or live) gives the UI. */

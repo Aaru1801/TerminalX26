@@ -7,12 +7,13 @@ picks a teammate's laptop, runs it there with Claude Code, streams the logs, ret
 
 ```bash
 npm run setup      # installs server + web, writes .env with fresh secrets (never printed)
-npm run build      # builds the web app (served by the MC on port 8080)
+npm run build      # builds Randeep's UI (../web-randeep) that the MC serves on port 8080
 npm run mc         # server + Cloudflare Quick Tunnel + keeps the Mac awake; prints the https address
 ```
 
 Without the tunnel: `npm start`. Five local fake workers for a demo or a network-failure backup: `npm run fleet`.
-Web app with fake data and no backend at all: open `/?demo=1` (clearly labelled "Demo data").
+The MC serves Randeep's UI from `../web-randeep` (the original `conduit/web` is the fallback). Without an MC,
+`npm --prefix ../web-randeep run dev` shows clearly labelled practice data.
 
 Open the printed `https://….trycloudflare.com` on the phone and type the `CONDUIT_API_KEY` from `.env` once.
 
@@ -42,9 +43,9 @@ Tasks run in `~/conduit-workspace` (Windows: `%USERPROFILE%\conduit-workspace`).
 
 ## Other UIs
 
-`web-randeep/` and `YOUNG-UI/` at the repo root are the teammates' UI iterations on the same API (the root README
-says how to run each). To have the MC serve one instead of `web/`: build it, then
-`CONDUIT_WEB_DIR=../web-randeep/dist npm run mc` (paths are relative to this folder).
+`conduit/web` (the original UI, served when Randeep's isn't built) and `YOUNG-UI/` (Young's iteration) use the same
+API; the root README says how to run each. `CONDUIT_WEB_DIR` makes the MC serve another build, e.g.
+`CONDUIT_WEB_DIR=web/dist npm run mc` (paths are relative to this folder).
 
 ## voiceOS
 

@@ -13,7 +13,7 @@ import type {
   Size,
   Task,
 } from "@shared/types";
-import { saveBlob } from "./api";
+import { ApiError, saveBlob } from "./api";
 import type { Backend, Conn, Snapshot } from "./api";
 
 const iso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
@@ -416,6 +416,25 @@ export class MockBackend implements Backend {
 
   async download(file: FileRef): Promise<void> {
     saveBlob(new Blob([`Demo data: ${file.name}\nThis file is a placeholder.\n`], { type: "text/plain" }), file.name);
+  }
+
+  async reset(force: boolean): Promise<void> {
+    if (!force && this.tasks.some((t) => t.status === "running")) {
+      throw new ApiError(409, "Tasks are still running. Cancel them first, or force the reset.");
+    }
+    const emit = this.emit;
+    for (const t of this.timers) {
+      window.clearInterval(t);
+      window.clearTimeout(t);
+    }
+    this.timers.clear();
+    this.seed();
+    this.tasks = [];
+    this.files = [];
+    this.deliveries = [];
+    this.pins.clear();
+    this.start(emit, () => {});
+    emit({ type: "state.reset", data: {} });
   }
 
   async sendFile(fileId: string, nodeId: NodeId): Promise<FileDelivery> {

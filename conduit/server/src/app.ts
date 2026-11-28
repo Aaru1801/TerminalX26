@@ -109,7 +109,7 @@ export function createConduit(cfg: Config) {
   const taskTimeoutMs = cfg.taskTimeoutMs ?? LIMITS.taskTimeoutMs + 60_000;
   const silentMs = cfg.workerSilentMs ?? LIMITS.workerSilentMs;
   let storageUsed = 0;
-  let reserved = 0; // bytes of uploads still streaming in
+  let storageInFlight = 0; // bytes of uploads still streaming, so parallel uploads can't overshoot the cap
 
   // The file index lives in memory, so storage left by an earlier run is unreachable. Remove only our own names.
   mkdirSync(cfg.dataDir, { recursive: true });
@@ -183,10 +183,11 @@ export function createConduit(cfg: Config) {
     if (!keepBusy) release(nodeId, task.id);
     emit("task.updated", task);
     dispatch();
+    const fileNames = task.outputFiles.map((f) => f.name);
     try {
-      task.spokenSummary = await summarize(llm, who, task.text, task.result, ok);
+      task.spokenSummary = await summarize(llm, who, task.text, task.result, ok, fileNames);
     } catch {
-      task.spokenSummary = plainSummary(who, task.result, ok);
+      task.spokenSummary = plainSummary(who, task.result, ok, fileNames);
     }
     if (tasks.includes(task)) emit(ok ? "task.done" : "task.failed", task); // once, with the summary ready
   }
@@ -239,7 +240,7 @@ export function createConduit(cfg: Config) {
     task.reason = waiting.reason + (notes.get(task.id) ?? "");
     tasks.push(task);
     while (tasks.length > LIMITS.tasksKept) {
-      const i = tasks.findIndex((t) => t.status !== "queued" && t.status !== "running");
+      const i = tasks.findIndex((t) => t.status !== "queued" && t.status !== "running" && !nodes.some((n) => n.currentTaskId === t.id));
       if (i < 0) break;
       const [gone] = tasks.splice(i, 1);
       pins.delete(gone.id);
@@ -252,6 +253,8 @@ export function createConduit(cfg: Config) {
 
   function cancelTask(task: Task): Task {
     if (task.status === "queued") {
+      pins.delete(task.id);
+      notes.delete(task.id);
       Object.assign(task, { status: "cancelled", finishedAt: now(), result: "Cancelled before it started." });
       emit("task.updated", task);
     } else if (task.status === "running") {
@@ -281,11 +284,11 @@ export function createConduit(cfg: Config) {
   function receiveFile(req: Request, rawName: string, meta: { fromNodeId: NodeId | null; taskId: string | null }): Promise<FileRef> {
     return new Promise((resolve, reject) => {
       if (!rawName.trim()) return reject(new HttpError(400, "Send the file name in the x-file-name header"));
-      const blocked = blockedReason(rawName);
+      const blocked = blockedReason(rawName) ?? blockedReason(sanitizeName(rawName));
       if (blocked) return reject(new HttpError(400, blocked));
       const declared = Number(req.headers["content-length"]) || 0;
       if (declared > LIMITS.fileBytes) return reject(new HttpError(413, "File is larger than 25 MB"));
-      if (storageUsed + reserved + declared > cfg.maxStorageBytes) return reject(new HttpError(507, "Conduit storage is full. Reset the demo state or delete files."));
+      if (storageUsed + storageInFlight + declared > cfg.maxStorageBytes) return reject(new HttpError(507, "Conduit storage is full. Reset the demo state or delete files."));
 
       const id = randomUUID();
       const target = path.join(cfg.dataDir, id);
@@ -294,11 +297,10 @@ export function createConduit(cfg: Config) {
       let size = 0;
       let head = Buffer.alloc(0);
       let settled = false;
-      const unreserve = () => void (reserved -= size);
       const fail = (e: Error) => {
         if (settled) return;
         settled = true;
-        unreserve();
+        storageInFlight -= size;
         req.unpipe(out);
         out.destroy();
         rmSync(target, { force: true });
@@ -307,9 +309,9 @@ export function createConduit(cfg: Config) {
       req.on("data", (chunk: Buffer) => {
         if (settled) return;
         size += chunk.length;
-        reserved += chunk.length;
+        storageInFlight += chunk.length;
         if (size > LIMITS.fileBytes) return fail(new HttpError(413, "File is larger than 25 MB"));
-        if (storageUsed + reserved > cfg.maxStorageBytes) return fail(new HttpError(507, "Conduit storage is full."));
+        if (storageUsed + storageInFlight > cfg.maxStorageBytes) return fail(new HttpError(507, "Conduit storage is full."));
         if (head.length < 4096) head = Buffer.concat([head, chunk]).subarray(0, 4096);
         hash.update(chunk);
       });
@@ -321,7 +323,7 @@ export function createConduit(cfg: Config) {
         if (size === 0) return fail(new HttpError(400, "The file is empty"));
         if (looksLikePrivateKey(head)) return fail(new HttpError(400, "This file contains a private key, so Conduit refuses it"));
         settled = true;
-        unreserve();
+        storageInFlight -= size;
         const ref: FileRef = {
           id, name: sanitizeName(rawName), sizeBytes: size, sha256: hash.digest("hex"),
           fromNodeId: meta.fromNodeId, taskId: meta.taskId, createdAt: now(),
@@ -401,8 +403,9 @@ export function createConduit(cfg: Config) {
   app.use("/api", (req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     const who = clientId(req);
-    if (authFails.blocked(who)) return next(new HttpError(429, "Too many failed attempts. Try again later.", authFails.retryAfter(who)));
+    // A correct key always passes, so one teammate's typos can't lock out everyone behind the same venue IP.
     if (safeEqual(req.headers["x-conduit-key"] ?? bearer(req), cfg.apiKey)) return next();
+    if (authFails.blocked(who)) return next(new HttpError(429, "Too many failed attempts. Try again later.", authFails.retryAfter(who)));
     authFails.take(who);
     next(new HttpError(401, "Missing or wrong API key"));
   });
@@ -509,9 +512,9 @@ export function createConduit(cfg: Config) {
 
   function workerOf(req: Request): NodeId {
     const who = "w:" + clientId(req);
-    if (authFails.blocked(who)) throw new HttpError(429, "Too many failed attempts", authFails.retryAfter(who));
     const id = req.headers["x-conduit-node"];
     if (isNodeId(id) && safeEqual(bearer(req), cfg.workerTokens[id])) return id;
+    if (authFails.blocked(who)) throw new HttpError(429, "Too many failed attempts", authFails.retryAfter(who));
     authFails.take(who);
     throw new HttpError(401, "Unknown worker or wrong token");
   }
@@ -543,15 +546,13 @@ export function createConduit(cfg: Config) {
   // ---- the web app, from the same origin
 
   const indexHtml = path.join(cfg.webDir, "index.html");
-  // Scripts, connections and images stay on this origin. Google Fonts is allowed for stylesheets and fonts only,
-  // because the team's alternative UIs (web-randeep, YOUNG-UI) load their fonts from it when the MC serves them.
-  const CSP =
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; " +
-    "font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; " +
-    "frame-ancestors 'none'; form-action 'self'";
+  const csp = (host: string) =>
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+    `connect-src 'self' ws://${host} wss://${host}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`;
   if (existsSync(indexHtml)) {
-    app.use((_req, res, next) => {
-      res.setHeader("Content-Security-Policy", CSP);
+    app.use((req, res, next) => {
+      const host = /^[a-z0-9.:\[\]-]{1,255}$/i.test(req.headers.host ?? "") ? req.headers.host! : "localhost";
+      res.setHeader("Content-Security-Policy", csp(host));
       next();
     });
     app.use(express.static(cfg.webDir, {
@@ -642,9 +643,9 @@ export function createConduit(cfg: Config) {
       if (!m || typeof m !== "object" || typeof m.type !== "string") return;
 
       if (!id) {
-        if (authFails.blocked(who)) return ws.close(WORKER_CLOSE.rejected, "rate limited");
         const node = m.type === "hello" ? getNode(m.nodeId) : undefined;
         if (!node || !safeEqual(m.token, cfg.workerTokens[node.id])) {
+          if (authFails.blocked(who)) return ws.close(WORKER_CLOSE.rejected, "rate limited");
           authFails.take(who);
           return ws.close(WORKER_CLOSE.rejected, "rejected");
         }
