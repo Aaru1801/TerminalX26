@@ -12,6 +12,15 @@ change every caller and the docs in the same commit. Never commit `.env` or any 
 
 ## Part 1: Real machines, tunnel, onboarding  (folders: `scripts/`, `worker/`, `sample-project/`, `docs/TEAM_SETUP.md`)
 
+**Status (2026-11-28):** items 4, 5 and 6 are done. Items 1 to 3 were tested on Linux against a local MC
+(no tunnel): `--doctor` passes, a real Claude Code task streams logs and returns an outbox file, a task that needs
+a shell shows as failed, cancel kills the Claude Code process, and "fix the young-user bug" goes to the named laptop
+and makes `npm test` pass. Found and fixed: the agent took "Ask Randeep to …" literally and reported BLOCKED;
+the worker prompt now says names only did the routing. `npm run mc` now checks setup first, explains a busy port
+and a missing `cloudflared`, verifies the tunnel answers, and restarts the tunnel instead of stopping the server.
+**Still to do on the real machines:** the real tunnel on the Mac, each laptop's `--doctor`, and the Windows
+PowerShell checks (cancel kills the tree, disk usage). Follow [TEAM_SETUP.md](TEAM_SETUP.md) section 4.
+
 1. On the MC: stop any old server on port 8080, then `npm run setup && npm run build && npm run mc`.
    Confirm the `https://….trycloudflare.com` address prints, the web app loads through it, live updates
    arrive, and a file upload + download works through the tunnel. (`scripts/mc.mjs` is written but untested.)

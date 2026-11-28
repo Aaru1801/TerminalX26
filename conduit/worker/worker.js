@@ -117,6 +117,7 @@ let ws = null;
 let current = null; // the running job
 let reconnectTimer = null;
 let shuttingDown = false;
+let myName = null; // display name from the MC's welcome, used in the agent prompt
 
 const send = (m) => { try { if (ws?.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(m)); return true; } } catch {} return false; };
 const logTo = (job, line) => { if (!job.ended && String(line).trim()) send({ type: "log", taskId: job.id, line: String(line) }); };
@@ -286,6 +287,7 @@ function claudeArgs(exe) {
 function agentPrompt(task, inputNames) {
   return [
     "[Conduit worker instructions. Fixed text added by the worker, not part of the user's request.]",
+    `- The Conduit router already chose this laptop${myName ? ` (${myName})` : ""} for this task. Names of people or laptops in the request, such as "ask ${myName || "Young"} to ...", only said which laptop should do it: that is you. Do the work yourself; do not try to contact anyone.`,
     `- Work only inside this folder: ${WORKSPACE}`,
     `- Input files for this task are in: inbox/${task.id}/ (${inputNames.length ? inputNames.join(", ") : "none"})`,
     `- Put every file the user should get back directly in: outbox/${task.id}/ (no subfolders). Only that folder is sent back.`,
@@ -458,6 +460,7 @@ function handle(raw) {
   let m;
   try { m = JSON.parse(String(raw)); } catch { return; }
   if (!m || typeof m !== "object") return;
+  if (m.type === "welcome") { if (typeof m.name === "string") myName = m.name.slice(0, 60); }
   if (m.type === "welcome") console.log(`Connected as ${m.name || m.nodeId}. Workspace: ${WORKSPACE}${FAKE ? " (fake mode)" : ""}`);
   else if (m.type === "run") run(m.task).catch((e) => console.log("run error:", e?.message));
   else if (m.type === "cancel") { if (current && current.id === m.taskId) void stopJob(current, "Cancelled"); }

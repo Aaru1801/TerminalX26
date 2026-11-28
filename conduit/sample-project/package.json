@@ -1,0 +1,9 @@
+{
+  "name": "conduit-sample-project",
+  "private": true,
+  "type": "commonjs",
+  "description": "A tiny project Conduit workers practise on. No dependencies.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

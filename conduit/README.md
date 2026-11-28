@@ -33,6 +33,10 @@ node worker.js --mc https://<address-from-npm-run-mc> --doctor   # checks everyt
 node worker.js --mc https://<address-from-npm-run-mc>            # run it
 ```
 
+Step-by-step for macOS Terminal and Windows PowerShell: [docs/TEAM_SETUP.md](docs/TEAM_SETUP.md).
+`npm run packages` on the MC makes one zip per laptop (with its `.env`) in `packages/`, to send privately.
+Practice project with a planted bug: `node sample-project/install.mjs`.
+
 When the tunnel address changes, rerun with the new `--mc`. Add `--fake` to test without Claude Code.
 Tasks run in `~/conduit-workspace` (Windows: `%USERPROFILE%\conduit-workspace`).
 
