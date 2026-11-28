@@ -31,7 +31,14 @@ export function AskPanel({ ctx }: { ctx: AppCtx }) {
     // manual overrides from the options row skip intent parsing and go straight to the fleet
     if (size !== "auto" || target !== "auto") {
       const task = await ctx.send({ text: v, source, ...(size !== "auto" ? { size } : {}), ...(target !== "auto" ? { nodeId: target } : {}) });
-      setMsgs((m) => [...m, task ? { id: nextId(), role: "conduit", taskId: task.id } : { id: nextId(), role: "conduit", text: "I couldn't reach the master computer." }]);
+      setMsgs((m) => [
+        ...m,
+        typeof task === "string"
+          ? { id: nextId(), role: "conduit", text: task }
+          : task
+            ? { id: nextId(), role: "conduit", taskId: task.id }
+            : { id: nextId(), role: "conduit", text: "I couldn't reach the master computer." },
+      ]);
       return;
     }
     const r = await runCommand(v, ctx, { source, toggleSpeak: ctx.setSpeak });

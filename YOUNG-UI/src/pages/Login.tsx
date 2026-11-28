@@ -46,7 +46,7 @@ export function LoginPage({ user, onLogin }: { user: string; onLogin: (name: str
                 <div className="mt-1.5 flex h-11 items-center justify-between rounded-lg border border-taupe/12 bg-white px-3.5 text-[15px]">
                   xcantutor fleet
                   <span className="flex items-center gap-1.5 font-mono text-[11px] text-taupe/45">
-                    <span className="h-1.5 w-1.5 rounded-full bg-sand" /> tailnet
+                    <span className="h-1.5 w-1.5 rounded-full bg-sand" /> tunnel
                   </span>
                 </div>
               </label>
@@ -64,7 +64,7 @@ export function LoginPage({ user, onLogin }: { user: string; onLogin: (name: str
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
                 {[4, 12, 20].flatMap((x) => [4, 12, 20].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r={y === 12 || x === 12 ? 2.4 : 1.6} opacity={y === 4 ? 0.4 : 1} />))}
               </svg>
-              Continue with Tailscale
+              Continue as guest
             </Button>
             <p className="mt-8 text-[12px] leading-relaxed text-taupe/35">Hackathon demo sign-in. No password, nothing leaves this browser.</p>
           </div>

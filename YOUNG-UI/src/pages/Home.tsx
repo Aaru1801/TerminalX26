@@ -94,7 +94,7 @@ export function HomePage({ ctx, size }: { ctx: AppCtx; size?: Size }) {
         </header>
 
         <div className="grid grid-cols-2 divide-taupe/10 overflow-hidden rounded-xl border border-taupe/10 bg-white lg:grid-cols-4 lg:divide-x">
-          <Stat label="Online" value={online} sub={`of ${subs.length || 4} subs on the tailnet`} />
+          <Stat label="Online" value={online} sub={`of ${subs.length || 4} subs connected`} />
           <Stat label="Running" value={running} sub="tasks on machines now" />
           <Stat label="Waiting" value={queued} hot={queued > 0} sub="queued for a free machine" />
           <Stat label="Median task" value={median} display={(v) => fmtDuration(v)} sub={`across ${durs.length} finished`} />
@@ -159,12 +159,12 @@ function TaskTable({ ctx, list }: { ctx: AppCtx; list: Task[] }) {
 
   return (
     <div className="border-t border-taupe/10">
-      <div className="grid grid-cols-[36px_minmax(0,1fr)_88px_44px_56px_100px] gap-3 border-b border-taupe/10 px-6 py-3 text-[13px] text-taupe/55">
+      <div className="grid grid-cols-[28px_minmax(0,1fr)_auto] gap-3 border-b border-taupe/10 px-4 py-3 text-[13px] text-taupe/55 sm:grid-cols-[36px_minmax(0,1fr)_88px_44px_56px_100px] sm:px-6">
         <span>#</span>
         <span>Task</span>
-        <span>Conduit says</span>
-        <span>Load</span>
-        <span>Time</span>
+        <span className="hidden sm:block">Conduit says</span>
+        <span className="hidden sm:block">Load</span>
+        <span className="hidden sm:block">Time</span>
         <span>Status</span>
       </div>
       <ul>
@@ -178,7 +178,7 @@ function TaskTable({ ctx, list }: { ctx: AppCtx; list: Task[] }) {
               <button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : t.id)}
-                className={`group grid w-full grid-cols-[36px_minmax(0,1fr)_88px_44px_56px_100px] items-center gap-3 px-6 py-3.5 text-left transition-colors duration-200 ${
+                className={`group grid w-full grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 text-left sm:grid-cols-[36px_minmax(0,1fr)_88px_44px_56px_100px] sm:px-6 transition-colors duration-200 ${
                   isOpen ? "bg-shell" : "hover:bg-shell/70"
                 }`}
               >
@@ -190,11 +190,13 @@ function TaskTable({ ctx, list }: { ctx: AppCtx; list: Task[] }) {
                     <span className="block truncate text-[13px] text-taupe/55">{n ? `${n.name} · ${n.role === "mc" ? "Master" : `Sub #${n.rank}`}` : "Waiting for a machine"}</span>
                   </span>
                 </span>
-                <span>
+                <span className="hidden sm:block">
                   <Pill size={t.size} />
                 </span>
-                <Bars size={t.size} />
-                <span className="font-mono text-[14px]">{dur != null ? fmtDuration(dur) : "--"}</span>
+                <span className="hidden sm:block">
+                  <Bars size={t.size} />
+                </span>
+                <span className="hidden font-mono text-[14px] sm:block">{dur != null ? fmtDuration(dur) : "--"}</span>
                 <span className="flex items-center gap-2 text-[14px]">
                   <StatusDot status={t.status} />
                   <span className={t.status === "running" ? "text-rose" : t.status === "cancelled" ? "text-taupe/45" : ""}>{STATUS_WORD[t.status]}</span>
@@ -202,7 +204,7 @@ function TaskTable({ ctx, list }: { ctx: AppCtx; list: Task[] }) {
               </button>
               <div className="expand" data-open={isOpen}>
                 <div>
-                  <div className="space-y-3 bg-shell px-6 pb-5 pl-[72px] text-[14px]">
+                  <div className="space-y-3 bg-shell px-4 pb-5 text-[14px] sm:px-6 sm:pl-[72px]">
                     <p>
                       <span className="text-taupe/50">Why it went there: </span>
                       {t.reason || "Not routed yet."}

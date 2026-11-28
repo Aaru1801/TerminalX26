@@ -62,8 +62,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.HOST || "0.0.0.0",
     apiKey,
     workerTokens,
-    dataDir: env.CONDUIT_DATA_DIR || path.join(ROOT, ".data", "files"),
-    webDir: env.CONDUIT_WEB_DIR || path.join(ROOT, "web", "dist"),
+    // Relative paths are relative to conduit/ (where .env lives), however the server was started.
+    dataDir: path.resolve(ROOT, env.CONDUIT_DATA_DIR || path.join(".data", "files")),
+    webDir: path.resolve(ROOT, env.CONDUIT_WEB_DIR || path.join("web", "dist")),
     allowedOrigins: (env.CONDUIT_ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean),
     maxStorageBytes: storageMb > 0 ? storageMb * 1024 * 1024 : LIMITS.storageBytes,
     anthropicApiKey: env.ANTHROPIC_API_KEY || null,

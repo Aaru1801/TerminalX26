@@ -543,9 +543,12 @@ export function createConduit(cfg: Config) {
   // ---- the web app, from the same origin
 
   const indexHtml = path.join(cfg.webDir, "index.html");
+  // Scripts, connections and images stay on this origin. Google Fonts is allowed for stylesheets and fonts only,
+  // because the team's alternative UIs (web-randeep, YOUNG-UI) load their fonts from it when the MC serves them.
   const CSP =
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
-    "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; " +
+    "font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; " +
+    "frame-ancestors 'none'; form-action 'self'";
   if (existsSync(indexHtml)) {
     app.use((_req, res, next) => {
       res.setHeader("Content-Security-Policy", CSP);

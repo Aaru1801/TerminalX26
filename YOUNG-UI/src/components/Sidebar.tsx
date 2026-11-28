@@ -62,7 +62,7 @@ export function Sidebar({
   const sizes: Size[] = ["BT", "MT", "ST"];
 
   return (
-    <aside className="sticky top-0 flex h-screen w-[264px] shrink-0 flex-col border-r border-taupe/10 bg-side">
+    <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col border-r border-taupe/10 bg-side md:flex">
       <div className="flex items-center justify-between px-5 pb-4 pt-5">
         <a href="#/" aria-label="Conduit home">
           <Logo height={24} />
@@ -73,7 +73,7 @@ export function Sidebar({
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[13px] font-semibold ring-1 ring-taupe/10">X</span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold">xcantutor fleet</div>
-          <div className="truncate text-[12px] text-taupe/55">Tailscale · 5 machines</div>
+          <div className="truncate text-[12px] text-taupe/55">Cloudflare tunnel · 5 machines</div>
         </div>
         <svg viewBox="0 0 16 16" className="h-4 w-4 text-taupe/40" fill="none" stroke="currentColor" strokeWidth={1.5}>
           <path d="m5 6 3-3 3 3M5 10l3 3 3-3" />
@@ -159,7 +159,7 @@ export function Sidebar({
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-medium">{user}</div>
           <div className="truncate text-[12px] text-taupe/55">
-            {!mode ? "Connecting…" : mode === "mock" ? "Sample data" : conn === "connected" ? "Live on the tailnet" : "Reconnecting…"}
+            {!mode ? "Connecting…" : mode === "mock" ? "Sample data" : conn === "connected" ? "Live from the master" : "Reconnecting…"}
           </div>
         </div>
         <button

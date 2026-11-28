@@ -34,8 +34,8 @@ export default function App() {
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
 
-  const onDone = useCallback((t: Task) => speak && t.spokenSummary && say(t.spokenSummary), [speak]);
-  const c = useConduit({ onDone });
+  const onFinished = useCallback((t: Task) => speak && t.spokenSummary && say(t.spokenSummary), [speak]);
+  const c = useConduit({ onFinished });
 
   useEffect(() => {
     const root = document.documentElement;

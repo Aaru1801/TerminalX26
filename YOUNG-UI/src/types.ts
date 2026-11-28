@@ -1,4 +1,4 @@
-// Mirrors §6 of the shared build prompt. Do not drift.
+// Mirrors the Conduit contract: conduit/shared/types.ts and conduit/docs/API.md. Only the fields this UI uses.
 export type NodeId = "mc" | "sub1" | "sub2" | "sub3" | "sub4";
 export type Size = "BT" | "MT" | "ST";
 export type TaskStatus = "queued" | "running" | "done" | "failed" | "cancelled";
@@ -46,4 +46,6 @@ export interface NewTask {
 export type ConduitEvent =
   | { type: "node.updated"; data: Node }
   | { type: "task.created" | "task.updated" | "task.done" | "task.failed"; data: Task }
-  | { type: "task.log"; data: { taskId: string; line: string } };
+  | { type: "task.log"; data: { taskId: string; line: string } }
+  /** The whole state again: made by api.ts when the live socket (re)connects or the demo is reset. */
+  | { type: "fleet.sync"; data: { nodes: Node[]; tasks: Task[] } };

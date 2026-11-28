@@ -21,9 +21,18 @@ function Copy({ text }: { text: string }) {
   );
 }
 
+// The real steps are in conduit/docs/TEAM_SETUP.md. The address is the one `npm run mc` prints on the master.
 const STEPS = [
-  { title: "Join the tailnet", body: "Install Tailscale on the machine and sign in to the team's tailnet.", cmd: "tailscale up" },
-  { title: "Find the master", body: "Check that Aarav B's machine shows up. Its MagicDNS name is the backend address.", cmd: "tailscale status" },
+  {
+    title: "Unzip your worker package",
+    body: "Aarav B sends each teammate a zip with worker.js and a .env that holds only that laptop's token. Unzip it and open a terminal in the folder. Needs Node 22+ and Claude Code signed in.",
+    cmd: "cd ~/conduit-worker-<your id>",
+  },
+  {
+    title: "Check the laptop",
+    body: "Every line should say PASS. Use the https address that npm run mc printed on the master.",
+    cmd: "node worker.js --mc https://<address> --doctor",
+  },
 ];
 
 export function ConnectPage({ ctx }: { ctx: AppCtx }) {
@@ -57,10 +66,10 @@ export function ConnectPage({ ctx }: { ctx: AppCtx }) {
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sand-50 font-mono text-[14px]">3</span>
           <div className="min-w-0 flex-1">
             <h2 className="text-[16px] font-semibold">Start the worker</h2>
-            <p className="mt-1 text-[14px] text-taupe/65">Run the command for your machine. It dials in to the master and starts taking tasks.</p>
+            <p className="mt-1 text-[14px] text-taupe/65">Leave it running. It dials in to the master and starts taking tasks. When the address changes, press Ctrl+C and run it again with the new one.</p>
             <div className="mt-3 space-y-2">
               {subs.map((n) => {
-                const cmd = `node worker.js --node ${n.id}`;
+                const cmd = `node worker.js --mc https://<address>   # conduit-worker-${n.id}`;
                 return (
                   <div key={n.id} className="flex items-center gap-3">
                     <span className="flex w-36 items-center gap-2 text-[14px]">

@@ -73,7 +73,7 @@ function fakeResult(task: Task, who: string): { result: string; spoken: string }
   const t = task.text.toLowerCase();
   if (/readme/.test(t))
     return {
-      result: "README: Conduit routes voice tasks across a Tailscale fleet. Setup = install Tailscale, run conduit-worker, point VITE_API_URL at the MC.",
+      result: "README: Conduit routes voice tasks across a fleet of laptops. Setup = npm run mc on the master, then node worker.js --mc <address> on each laptop.",
       spoken: `${who} summarized the README. It's a setup guide for Conduit's fleet.`,
     };
   if (/test/.test(t))

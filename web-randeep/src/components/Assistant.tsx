@@ -3,6 +3,7 @@ import { Mic, MicOff, Square, Volume2, VolumeX } from 'lucide-react';
 import type { NewTask, Node, NodeId, Size, Task } from '../conduit/types';
 import { SIZE_WORD } from '../conduit/types';
 import type { Dispatch } from '../conduit/useConduit';
+import { Notice } from '../conduit/live';
 import { useListen } from '../conduit/voice';
 import { Sphere } from './Sphere';
 import { Button } from './ui';
@@ -43,16 +44,24 @@ export function Assistant({ nodes, tasks, dispatch, onSend, speak, setSpeak, dis
   const [size, setSize] = useState<Size | ''>('');
   const [nodeId, setNodeId] = useState<NodeId | ''>('');
   const [err, setErr] = useState('');
+  // The MC's answer when a sentence was not a task, e.g. "Sent report.md to Arnav." Not an error.
+  const [note, setNote] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
 
   const send = async (value: string, source: 'voice' | 'text') => {
     const v = value.trim();
     if (!v || disabled) return;
     setErr('');
+    setNote('');
     try {
       await onSend({ text: v, source, ...(size && { size }), ...(nodeId && { nodeId }) });
       setText('');
     } catch (e) {
+      if (e instanceof Notice) {
+        setText('');
+        setNote(e.message);
+        return;
+      }
       setText(v);
       setErr(e instanceof Error ? `Couldn't send that: ${e.message}` : "Couldn't send that. Try again.");
     }
@@ -69,7 +78,7 @@ export function Assistant({ nodes, tasks, dispatch, onSend, speak, setSpeak, dis
   }, [convoKey]);
 
   const subs = nodes.filter((n) => n.role === 'sub');
-  const status = mic.listening ? mic.heard || 'Listening…' : mic.error || err;
+  const status = mic.listening ? mic.heard || 'Listening…' : mic.error || err || note;
 
   return (
     <aside className="assistant" aria-label="Talk to Conduit">

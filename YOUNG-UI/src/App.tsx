@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { connectBackend, type Backend } from "./api";
+import { connectBackend, KeyError, Notice, saveKey, savedKey, type Backend } from "./api";
 import { CommandPalette } from "./components/CommandPalette";
+import { KeyPrompt } from "./components/KeyPrompt";
+import { MobileBar } from "./components/MobileBar";
 import { Sidebar } from "./components/Sidebar";
 import { VoiceDock } from "./components/VoiceDock";
 import { ConnectPage } from "./pages/Connect";
@@ -53,7 +55,8 @@ export interface AppCtx {
   pulses: Pulse[];
   backend: Backend | null;
   error: string | null;
-  send: (t: NewTask) => Promise<Task | undefined>;
+  /** The task, the master's answer as text (a sent file, a question, an error), or undefined if unreachable. */
+  send: (t: NewTask) => Promise<Task | string | undefined>;
   cancel: (id: string) => void;
   user: string;
   /** Speak a reply aloud if spoken replies are on. */
@@ -78,6 +81,9 @@ export default function App() {
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
+  // null: no key needed. "": the master wants its Conduit key. Otherwise: why the last key was refused.
+  const [needKey, setNeedKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<{ n: number; sample?: boolean }>({ n: 0 });
   const [user, setUser] = useState(() => {
     try {
       return localStorage.getItem("conduit.user") || "Young";
@@ -92,6 +98,14 @@ export default function App() {
   const spoken = useRef(new Set<string>());
 
   const onEvent = useCallback((e: ConduitEvent) => {
+    if (e.type === "fleet.sync") {
+      // Catching up after a (re)connect or a reset: remember what is known, but pulse and speak nothing.
+      e.data.tasks.forEach((t) => {
+        if (t.spokenSummary) spoken.current.add(t.id);
+        if (t.nodeId) pulsed.current.set(t.id, t.nodeId);
+      });
+      return dispatch({ type: "init", nodes: e.data.nodes, tasks: e.data.tasks });
+    }
     if (e.type === "node.updated") return dispatch({ type: "node", node: e.data });
     if (e.type === "task.log") return dispatch({ type: "log", ...e.data });
     const t = e.data;
@@ -102,7 +116,8 @@ export default function App() {
       setPulses((ps) => [...ps, p]);
       setTimeout(() => setPulses((ps) => ps.filter((x) => x.id !== p.id)), 1400);
     }
-    if (t.status === "done" && t.spokenSummary && !spoken.current.has(t.id)) {
+    // The master sends task.done / task.failed once the spoken summary is ready, after a task.updated without it.
+    if ((t.status === "done" || t.status === "failed") && t.spokenSummary && !spoken.current.has(t.id)) {
       spoken.current.add(t.id);
       if (speakRef.current) speak(t.spokenSummary);
     }
@@ -112,12 +127,20 @@ export default function App() {
     let unsub: (() => void) | undefined;
     let cancelled = false;
     (async () => {
-      const b = await connectBackend();
+      const b = await connectBackend({ sample: attempt.sample });
       if (cancelled) return;
+      let nodes: Node[], tasks: Task[];
+      try {
+        [nodes, tasks] = await Promise.all([b.getNodes(), b.getTasks()]);
+      } catch (err) {
+        if (err instanceof KeyError) return void (!cancelled && setNeedKey(savedKey() ? err.message : ""));
+        throw err;
+      }
+      if (cancelled) return;
+      setNeedKey(null);
       setBackend(b);
-      const [nodes, tasks] = await Promise.all([b.getNodes(), b.getTasks()]);
       tasks.forEach((t) => {
-        if (t.status === "done") spoken.current.add(t.id);
+        if (t.status === "done" || t.status === "failed") spoken.current.add(t.id);
         if (t.nodeId) pulsed.current.set(t.id, t.nodeId);
       });
       dispatch({ type: "init", nodes, tasks });
@@ -127,7 +150,7 @@ export default function App() {
       cancelled = true;
       unsub?.();
     };
-  }, [onEvent]);
+  }, [onEvent, attempt]);
 
   const send = async (t: NewTask) => {
     if (!backend) return undefined;
@@ -137,8 +160,15 @@ export default function App() {
       dispatch({ type: "task", task, onlyIfNew: true });
       return task;
     } catch (err) {
+      if (err instanceof Notice) return err.message;
+      if (err instanceof KeyError) {
+        setNeedKey(err.message);
+        return err.message;
+      }
       setError(`Couldn't send task: ${String(err)}`);
-      return undefined;
+      // A network failure or timeout means the master is unreachable; anything else is the master's own answer.
+      if (err instanceof TypeError || err instanceof DOMException) return undefined;
+      return err instanceof Error ? err.message : String(err);
     }
   };
 
@@ -176,6 +206,21 @@ export default function App() {
 
   if (route.page === "landing") return <LandingPage />;
   if (route.page === "login") return <LoginPage user={user} onLogin={login} />;
+  if (needKey !== null)
+    return (
+      <KeyPrompt
+        problem={needKey}
+        onSubmit={(key) => {
+          saveKey(key);
+          setNeedKey(null);
+          setAttempt((a) => ({ n: a.n + 1 }));
+        }}
+        onSample={() => {
+          setNeedKey(null);
+          setAttempt((a) => ({ n: a.n + 1, sample: true }));
+        }}
+      />
+    );
 
   return (
     <div className="flex min-h-screen">
@@ -194,6 +239,7 @@ export default function App() {
       <CommandPalette ctx={ctx} open={palette} setOpen={setPalette} toggleSpeak={() => toggleSpeak()} />
       <VoiceDock ctx={ctx} />
       <main className="min-w-0 flex-1">
+        <MobileBar route={route} nodes={nodes} mode={backend?.mode ?? null} conn={conn} speakOn={speakOn} onToggleSpeak={() => toggleSpeak()} />
         <div key={routeKey(route)} className="page-in">
           {route.page === "home" && <HomePage ctx={ctx} size={route.size} />}
           {route.page === "machine" && <MachinePage ctx={ctx} id={route.id} />}

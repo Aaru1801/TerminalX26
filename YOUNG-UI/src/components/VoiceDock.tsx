@@ -9,6 +9,7 @@ import { Orb } from "./Orb";
  * Hands-free voice control on every app page: hold Space (or click the mic) and talk.
  * The words show as a live caption, Conduit acts on them, then answers out loud.
  */
+// Keyboard push-to-talk (hold Space), so desktop only. On phones the Ask panel has its own mic button.
 export function VoiceDock({ ctx }: { ctx: AppCtx }) {
   const [reply, setReply] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,7 @@ export function VoiceDock({ ctx }: { ctx: AppCtx }) {
   const open = ptt.listening || busy || !!reply;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[90] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[90] hidden justify-center px-4 md:flex">
       <div
         className={`pointer-events-auto flex items-center gap-3 rounded-2xl border border-taupe/12 bg-[#111113]/90 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl transition-all duration-500 ease-[cubic-bezier(.2,.7,.2,1)] ${
           open ? "w-[min(560px,100%)] py-2.5 pl-2.5 pr-4" : "w-auto py-1.5 pl-1.5 pr-3"

@@ -1,5 +1,5 @@
-// Voice command engine for the web app. The same intents VoiceOS reaches through the MCP server
-// (voiceos/conduit-mcp.ts), so speaking to the app and speaking to VoiceOS behave alike.
+// Voice command engine for the web app. Questions, navigation and cancel are answered here; tasks and
+// file commands go to the master computer's /api/commands. voiceOS uses the team integration in conduit/voiceos.
 import type { AppCtx } from "./App";
 import { go } from "./router";
 import type { Node, NodeId, Size, Task } from "./types";
@@ -102,6 +102,16 @@ export async function runCommand(raw: string, ctx: AppCtx, opts: { source: "voic
   if (/^(mute|be quiet|stop talking|silence)/.test(t)) return opts.toggleSpeak?.(false), { intent: "speak", reply: "Okay, I'll stay quiet." };
   if (/^(unmute|talk to me|speak( up)?|turn (on )?voice)/.test(t)) return opts.toggleSpeak?.(true), { intent: "speak", reply: "Voice replies are on." };
 
+  // --- file commands: "send Young's report to Arnav". The master finds the file and delivers it, so pass the
+  // sentence unchanged: taking "to Arnav" as the target machine below would turn it into a task for Arnav.
+  if (new RegExp(`^(?:please\\s+)?(?:send|share|forward|deliver|copy|give)\\s+(?!(?:this|it|that)\\s+to\\b).+\\s+(?:over\\s+)?to\\s+(${NAMES})(?:['’]s (?:laptop|machine|computer))?$`, "i").test(text)) {
+    const created = await ctx.send({ text, source: opts.source });
+    if (!created) return { intent: "file", reply: "I couldn't reach the master computer." };
+    if (typeof created === "string") return { intent: "file", reply: created }; // "Sent report.md to Arnav."
+    const who = nodes.find((n) => n.id === created.nodeId)?.name;
+    return { intent: "task", task: created, reply: created.status === "queued" ? `Queued. ${created.reason}` : `Sending that to ${who}.` };
+  }
+
   // --- otherwise: it's a task. Pull out an explicit machine and size.
   let task = text;
   let nodeId: NodeId | undefined;
@@ -127,6 +137,8 @@ export async function runCommand(raw: string, ctx: AppCtx, opts: { source: "voic
 
   const created = await ctx.send({ text: task, source: opts.source, ...(nodeId ? { nodeId } : {}), ...(size ? { size } : {}) });
   if (!created) return { intent: "task", reply: "I couldn't reach the master computer." };
+  // The master answered with text instead of a task, such as a sent file.
+  if (typeof created === "string") return { intent: "task", reply: created };
   const who = nodes.find((n) => n.id === created.nodeId)?.name;
   return {
     intent: "task",

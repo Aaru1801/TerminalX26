@@ -17,7 +17,7 @@ export const PROFILES: Record<NodeId, Profile> = {
     specs: [
       ["Device", "Laptop (edit in profiles.ts)"],
       ["Runs", "MC server, classifier, router, queue"],
-      ["Network", "Tailscale, workers dial in"],
+      ["Network", "Cloudflare tunnel, workers dial in"],
     ],
     why: [
       "Stays free of heavy work so routing decisions are instant.",

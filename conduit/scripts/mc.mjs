@@ -10,18 +10,21 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NO_TUNNEL = process.argv.includes("--no-tunnel");
 
+try { process.loadEnvFile(path.join(root, ".env")); } catch {}
+
 // ---- preflight: explain what is missing instead of failing halfway
 const missing = [];
 if (!fs.existsSync(path.join(root, ".env"))) missing.push(".env is missing: run `npm run setup`");
 const tsx = path.join(root, "server/node_modules/.bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
 if (!fs.existsSync(tsx)) missing.push("server packages are not installed: run `npm run setup`");
-if (!fs.existsSync(path.join(root, "web/dist/index.html"))) missing.push("the web app is not built: run `npm run build`");
+// CONDUIT_WEB_DIR serves another UI build instead, e.g. ../web-randeep/dist (relative to conduit/).
+const webDir = path.resolve(root, process.env.CONDUIT_WEB_DIR || "web/dist");
+if (!fs.existsSync(path.join(webDir, "index.html")))
+  missing.push(process.env.CONDUIT_WEB_DIR ? `no build in ${webDir}: run \`npm run build\` in that UI's folder` : "the web app is not built: run `npm run build`");
 if (missing.length) {
   console.error(`Cannot start yet:\n  - ${missing.join("\n  - ")}`);
   process.exit(1);
 }
-
-try { process.loadEnvFile(path.join(root, ".env")); } catch {}
 const port = process.env.PORT || "8080";
 const kids = new Set();
 let stopping = false;

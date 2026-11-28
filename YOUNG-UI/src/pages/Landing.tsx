@@ -178,10 +178,10 @@ function FailoverAnim() {
 /* ---------- page ---------- */
 
 const FAQ = [
-  ["Do I need to open ports?", "No. Every machine joins the same Tailscale tailnet and the workers dial in to the master. Nothing is exposed to the internet."],
-  ["What can a machine run?", "Coding-agent jobs inside a sandbox folder, plus a short allowlist of shell commands like git log or df -h. No arbitrary shell from your phone."],
+  ["Do I need to open ports?", "No. The master runs a Cloudflare tunnel and every laptop's worker dials in to it. The address is public, so every request needs the Conduit key or that laptop's own token."],
+  ["What can a machine run?", "Claude Code jobs in a workspace folder (it is not a sandbox), plus four fixed commands such as git log or disk usage. No arbitrary shell from your phone."],
   ["How does it decide where a task goes?", "The master sizes each request as big, medium or small and sends it to the matching machine. If that one is busy or offline, it spills to the next one and tells you why."],
-  ["Does it work from my phone?", "Yes. Open Conduit with the Tailscale app on, hold the mic, and walk. Conduit reads the result back to you."],
+  ["Does it work from my phone?", "Yes. Open the master's tunnel address, enter the key once, hold the mic, and walk. Conduit reads the result back to you."],
 ];
 
 export function LandingPage() {
@@ -267,7 +267,7 @@ export function LandingPage() {
             </Reveal>
             <Reveal delay={160}>
               <p className="mt-7 max-w-[30rem] text-[18px] leading-relaxed text-taupe/60">
-                Say a task. Conduit sizes it, sends it over Tailscale to the right machine in your fleet, and reads the result back to you.
+                Say a task. Conduit sizes it, sends it through a Cloudflare tunnel to the right machine in your fleet, and reads the result back to you.
               </p>
             </Reveal>
             <Reveal delay={240}>
@@ -298,7 +298,7 @@ export function LandingPage() {
         <Section className="pb-24">
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-y border-taupe/[0.07] py-6 font-mono text-[13px] uppercase tracking-[0.18em] text-taupe/35">
             <span className="text-taupe/50 normal-case tracking-normal">Built with</span>
-            {["voiceOS", "Tailscale", "Hetzner", "Lovable", "Whimsical", "Nimble"].map((s) => (
+            {["voiceOS", "Cloudflare", "Hetzner", "Lovable", "Whimsical", "Nimble"].map((s) => (
               <span key={s} className="transition-colors hover:text-taupe/70">
                 {s}
               </span>
@@ -386,7 +386,7 @@ export function LandingPage() {
         </Reveal>
         <div className="mt-8 grid gap-4 md:grid-cols-6">
           <Reveal className="md:col-span-4">
-            <Cell title="Voice first, phone first" body="Push-to-talk from anywhere on your tailnet. The browser speech fallback means the demo never depends on one service.">
+            <Cell title="Voice first, phone first" body="Push-to-talk from anywhere, through the tunnel. The browser speech fallback means the demo never depends on one service.">
               <div className="flex h-20 items-center gap-[3px]">
                 {Array.from({ length: 64 }).map((_, k) => (
                   <span key={k} className="w-[3px] flex-1 rounded-full bg-gradient-to-t from-sand/30 to-sand/80" style={{ height: `${10 + Math.abs(Math.sin(k * 0.45) * Math.cos(k * 0.13)) * 70}%` }} />
@@ -410,21 +410,21 @@ export function LandingPage() {
             </Cell>
           </Reveal>
           <Reveal className="md:col-span-2" delay={80}>
-            <Cell title="Failover built in" body="A machine drops, its work moves to the next one in line.">
+            <Cell title="Failover built in" body="A machine drops and new work goes to the next one in line. Interrupted work fails loudly and never runs twice.">
               <FailoverAnim />
             </Cell>
           </Reveal>
           <Reveal className="md:col-span-2" delay={160}>
-            <Cell title="Private by default" body="Tailscale only. Workers dial in, a shared token, an allowlist for shell.">
+            <Cell title="Private by default" body="Workers dial in. A key for people, a token per laptop, four fixed shell commands.">
               <div className="font-mono text-[12px] leading-relaxed text-taupe/60">
                 <div>
-                  <span className="text-sand">●</span> aarav-b <span className="text-taupe/30">100.64.0.1</span>
+                  <span className="text-sand">●</span> aarav-b <span className="text-taupe/30">master · tunnel</span>
                 </div>
                 <div>
-                  <span className="text-sand">●</span> young <span className="text-taupe/30">100.64.0.2</span>
+                  <span className="text-sand">●</span> young <span className="text-taupe/30">own token</span>
                 </div>
                 <div>
-                  <span className="text-sand">●</span> arnav <span className="text-taupe/30">100.64.0.3</span>
+                  <span className="text-sand">●</span> arnav <span className="text-taupe/30">own token</span>
                 </div>
               </div>
             </Cell>

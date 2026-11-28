@@ -22,6 +22,8 @@ function reducer(s: State, a: Action): State {
   if (a.type === 'reset') return { nodes: [...a.nodes].sort((x, y) => x.rank - y.rank), tasks: a.tasks };
   const e = a.e;
   switch (e.type) {
+    case 'fleet.sync':
+      return { nodes: [...e.data.nodes].sort((x, y) => x.rank - y.rank), tasks: e.data.tasks };
     case 'fleet.reset':
       return { nodes: [...e.data.nodes].sort((x, y) => x.rank - y.rank), tasks: [] };
     case 'node.updated':
@@ -44,7 +46,8 @@ export interface Dispatch {
   size: Task['size'];
 }
 
-export function useConduit(opts: { onDone?: (t: Task) => void }) {
+/** onFinished runs once per task, when it ends as done or failed with its spoken summary ready. */
+export function useConduit(opts: { onFinished?: (t: Task) => void }) {
   const [state, send] = useReducer(reducer, { nodes: [], tasks: [] });
   const [mode, setMode] = useState<Mode>('connecting');
   const [practiceWhy, setPracticeWhy] = useState('');
@@ -55,13 +58,17 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
   const [attempt, setAttempt] = useState<{ n: number; practice?: boolean }>({ n: 0 });
   const backend = useRef<Backend | null>(null);
   const statusSeen = useRef(new Map<string, Task['status']>());
-  const onDone = useRef(opts.onDone);
-  onDone.current = opts.onDone;
+  const onFinished = useRef(opts.onFinished);
+  onFinished.current = opts.onFinished;
 
   const handle = useCallback((e: ConduitEvent) => {
     if (e.type === 'fleet.reset') {
       statusSeen.current.clear();
       setDispatch(null);
+    } else if (e.type === 'fleet.sync') {
+      // Catching up after a (re)connect: remember what is already known, but animate and speak nothing.
+      statusSeen.current.clear();
+      e.data.tasks.forEach((t) => statusSeen.current.set(t.id, t.status));
     } else if (e.type !== 'node.updated' && e.type !== 'task.log') {
       const t = e.data;
       const before = statusSeen.current.get(t.id);
@@ -69,7 +76,9 @@ export function useConduit(opts: { onDone?: (t: Task) => void }) {
       if (t.nodeId && t.status === 'running' && before !== 'running') {
         setDispatch({ key: Date.now(), nodeId: t.nodeId, size: t.size });
       }
-      if (t.status === 'done' && before && before !== 'done') onDone.current?.(t);
+      // task.done / task.failed come once, after the spoken summary is ready. The MC may send a task.updated
+      // with the final status first, without the summary, so the status change alone is not the signal.
+      if (e.type === 'task.done' || e.type === 'task.failed') onFinished.current?.(t);
     }
     send({ type: 'event', e });
   }, []);
